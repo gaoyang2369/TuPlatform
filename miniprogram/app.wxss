@@ -1,0 +1,22 @@
+page {
+  --canvas: #F8FAFC;
+  --surface: #FFFFFF;
+  --border: #E2E8F0;
+  --primary: #2563EB;
+  --accent: #EA580C;
+  --ink: #0F172A;
+  --secondary: #475569;
+  --muted: #64748B;
+  background: var(--canvas);
+  color: var(--ink);
+  font-size: 16px;
+}
+.card { box-sizing: border-box; margin: 24px auto; width: calc(100% - 32px); max-width: 520px; background: var(--surface); border: 1px solid var(--border); border-radius: 16px; padding: 24px; }
+.title { font-size: 24px; font-weight: bold; margin: 8px 0; }
+.description, .empty, label { color: var(--secondary); }
+label { display: block; margin-top: 20px; }
+input { border: 1px solid var(--border); padding: 12px; margin-top: 6px; border-radius: 10px; }
+button { margin-top: 24px; color: white; background: var(--primary); font-size: 16px; border-radius: 12px; }
+.pill { color: var(--primary); background: #eff6ff; border-radius: 99px; padding: 4px 12px; font-size: 13px; }
+.skeleton { background: var(--canvas); color: var(--muted); padding: 16px; border-radius: 12px; }
+.error { margin-top: 12px; color: #9a3412; border-left: 3px solid var(--accent); padding: 8px 12px; background: #fff7ed; }

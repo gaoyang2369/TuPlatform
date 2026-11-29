@@ -57,6 +57,24 @@ class SecurityContractTest {
             .andExpect(status().isForbidden()).andExpect(jsonPath("$.code").value("CSRF_INVALID"));
         verifyNoInteractions(auth);
     }
+    @Test void miniLoginExemptionIsLimitedToTheNativeLoginRequest() throws Exception {
+        mvc.perform(post("/api/v1/auth/miniprogram/login"))
+            .andExpect(status().isForbidden()).andExpect(jsonPath("$.code").value("CSRF_INVALID"));
+        mvc.perform(post("/api/v1/auth/login").header("X-Client-Type", "miniprogram")
+            .header("Authorization", "Bearer " + "a".repeat(43)))
+            .andExpect(status().isForbidden()).andExpect(jsonPath("$.code").value("CSRF_INVALID"));
+        mvc.perform(post("/api/v1/matches").header("Authorization", "Bearer "))
+            .andExpect(status().isForbidden()).andExpect(jsonPath("$.code").value("CSRF_INVALID"));
+        verifyNoInteractions(auth);
+    }
+
+    @Test void cookieWinsWhenBothCredentialsArePresent() throws Exception {
+        String browser = "b".repeat(43);
+        when(auth.current(browser, false)).thenThrow(new ApiError(401, "LOGIN_REQUIRED", "请重新登录"));
+        mvc.perform(get("/api/v1/me").cookie(new jakarta.servlet.http.Cookie("LK_SESSION", browser))
+            .header("Authorization", "Bearer " + "a".repeat(43))).andExpect(status().isUnauthorized());
+        verify(auth).current(browser, false);
+    }
     @Test void profileDoesNotAllowAnonymousReading() throws Exception {
         when(auth.current(isNull(), eq(false))).thenThrow(new ApiError(401, "LOGIN_REQUIRED", "请先登录"));
         mvc.perform(get("/api/v1/me/profile")).andExpect(status().isUnauthorized());

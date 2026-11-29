@@ -27,11 +27,38 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.*;
 import static org.mockito.Mockito.*;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
 /** Opt-in PostgreSQL checks. Never runs with the normal application's DB_URL. SMTP is mocked. */
 @EnabledIfEnvironmentVariable(named = "RUN_DATABASE_TESTS", matches = "true")
 @SpringBootTest(properties = {"app.teacher-categories=DRAWING", "app.secure-cookies=false"})
+@org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc
 class AccountDatabaseTest {
+    @Autowired org.springframework.test.web.servlet.MockMvc mvc;
+
+    @Test void miniSessionIsBoundToAccountAndRevokedIndependently() throws Exception {
+        var browser = user("REQUESTER");
+        var mapper = new com.fasterxml.jackson.databind.ObjectMapper();
+        var credentials = new LoginBody(auth.current(browser.session(), false).account(), password);
+        var response = mvc.perform(post("/api/v1/auth/miniprogram/login")
+            .header("X-Client-Type", "miniprogram").contentType("application/json")
+            .content(mapper.writeValueAsBytes(credentials)))
+            .andExpect(status().isOk()).andExpect(header().doesNotExist("Set-Cookie"))
+            .andExpect(jsonPath("$.account.id").value(browser.id().toString())).andReturn().getResponse();
+        String bearer = "Bearer " + mapper.readTree(response.getContentAsByteArray()).get("sessionToken").asText();
+        for (String path : List.of("/api/v1/me", "/api/v1/me/matches"))
+            mvc.perform(get(path).header("Authorization", bearer)).andExpect(status().isOk());
+        mvc.perform(get("/api/v1/me/matches").header("Authorization", bearer).header("X-Account-Id", UUID.randomUUID()))
+            .andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("SESSION_CHANGED"));
+        var cookie = new jakarta.servlet.http.Cookie("LK_SESSION", browser.session());
+        for (String path : List.of("/api/v1/auth/miniprogram/logout", "/api/v1/auth/miniprogram/login", "/api/v1/auth/logout"))
+            mvc.perform(post(path).cookie(cookie).header("Authorization", bearer).header("X-Client-Type", "miniprogram"))
+                .andExpect(status().isForbidden()).andExpect(jsonPath("$.code").value("CSRF_INVALID"));
+        mvc.perform(post("/api/v1/auth/miniprogram/logout").header("Authorization", bearer)).andExpect(status().isNoContent());
+        mvc.perform(get("/api/v1/me").header("Authorization", bearer)).andExpect(status().isUnauthorized());
+        mvc.perform(get("/api/v1/me").cookie(cookie)).andExpect(status().isOk());
+    }
     @DynamicPropertySource static void database(DynamicPropertyRegistry properties) {
         String url = System.getenv("TEST_DB_URL");
         if (url == null || !url.matches("jdbc:postgresql://[^/]+/[A-Za-z0-9_]+_test(?:\\?.*)?"))

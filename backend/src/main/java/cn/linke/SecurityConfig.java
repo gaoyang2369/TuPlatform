@@ -35,7 +35,7 @@ class SecurityConfig {
         cors.setAllowedOrigins(java.util.List.copyOf(allowed));
         cors.setAllowCredentials(true);
         cors.setAllowedMethods(java.util.List.of("GET","HEAD","POST","PUT","PATCH","DELETE","OPTIONS"));
-        cors.setAllowedHeaders(java.util.List.of("Content-Type","X-Account-Id","X-XSRF-TOKEN","Idempotency-Key","Accept"));
+        cors.setAllowedHeaders(java.util.List.of("Content-Type","X-Account-Id","X-XSRF-TOKEN","Idempotency-Key","Accept","Authorization","X-Client-Type"));
         var source = new org.springframework.web.cors.UrlBasedCorsConfigurationSource();
         source.registerCorsConfiguration("/api/**", cors);
         return source;
@@ -48,7 +48,15 @@ class SecurityConfig {
         // /auth/csrf returns the raw token in JSON; the SPA sends X-XSRF-TOKEN.
         // Authentication uses revocable database sessions, never a client-supplied userId.
         return http.cors(org.springframework.security.config.Customizer.withDefaults()).sessionManagement(s -> s.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
-            .csrf(c -> c.csrfTokenRepository(csrf).csrfTokenRequestHandler(new CsrfTokenRequestAttributeHandler()))
+            .csrf(c -> c.csrfTokenRepository(csrf).csrfTokenRequestHandler(new CsrfTokenRequestAttributeHandler())
+                .ignoringRequestMatchers(req -> {
+                    if (AuthController.cookie(req, "LK_SESSION") != null) return false;
+                    String path = req.getRequestURI().substring(req.getContextPath().length());
+                    if (path.equals("/api/v1/auth/miniprogram/login"))
+                        return req.getMethod().equals("POST") && "miniprogram".equals(req.getHeader("X-Client-Type"));
+                    if (path.startsWith("/api/v1/auth/") && !path.equals("/api/v1/auth/miniprogram/logout")) return false;
+                    return path.startsWith("/api/") && AuthController.bearer(req) != null;
+                }))
             .authorizeHttpRequests(a -> a.anyRequest().permitAll())
             .formLogin(f -> f.disable()).httpBasic(b -> b.disable()).logout(l -> l.disable())
             .requestCache(c -> c.disable())

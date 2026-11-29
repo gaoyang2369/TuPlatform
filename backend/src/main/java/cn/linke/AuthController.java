@@ -23,7 +23,18 @@ class AuthController {
         if (req.getCookies() != null) for (var c : req.getCookies()) if (name.equals(c.getName())) return c.getValue();
         return null;
     }
-    static String session(HttpServletRequest req) { return cookie(req, "LK_SESSION"); }
+    private static final java.util.regex.Pattern BEARER =
+        java.util.regex.Pattern.compile("Bearer ([A-Za-z0-9_-]{43})", java.util.regex.Pattern.CASE_INSENSITIVE);
+    static String bearer(HttpServletRequest req) {
+        String header = req.getHeader(HttpHeaders.AUTHORIZATION);
+        if (header == null) return null;
+        var match = BEARER.matcher(header);
+        return match.matches() ? match.group(1) : null;
+    }
+    static String session(HttpServletRequest req) {
+        String browser = cookie(req, "LK_SESSION");
+        return browser != null ? browser : bearer(req);
+    }
     private void cookie(HttpServletResponse res, String name, String value, Duration age) {
         res.addHeader(HttpHeaders.SET_COOKIE, ResponseCookie.from(name, value).httpOnly(true).secure(secure).sameSite("Lax").path("/").maxAge(age).build().toString());
     }
@@ -60,6 +71,21 @@ class AuthController {
     }
     @PostMapping("/auth/logout") @ResponseStatus(org.springframework.http.HttpStatus.NO_CONTENT)
     void logout(HttpServletRequest req, HttpServletResponse res) { auth.logout(session(req)); cookie(res, "LK_SESSION", "", Duration.ZERO); }
+    record MiniLogin(String sessionToken, Me account) {}
+    @PostMapping("/auth/miniprogram/login")
+    MiniLogin miniLogin(@RequestBody LoginBody body, HttpServletRequest req) {
+        limit(req, "login", body.account(), 10);
+        LoginResult result = auth.login(body);
+        return new MiniLogin(result.session(), result.me());
+    }
+    @PostMapping("/auth/miniprogram/logout") @ResponseStatus(org.springframework.http.HttpStatus.NO_CONTENT)
+    void miniLogout(HttpServletRequest req) {
+        if (cookie(req, "LK_SESSION") != null)
+            throw new ApiError(400, "BEARER_REQUIRED", "请使用小程序会话退出");
+        String token = bearer(req);
+        auth.current(token, false);
+        auth.logout(token);
+    }
     @PostMapping("/auth/forgot-password") @ResponseStatus(org.springframework.http.HttpStatus.ACCEPTED)
     Map<String, Object> forgot(@RequestBody ForgotBody body, HttpServletRequest req) {
         limit(req, "forgot", body.email(), 3); auth.forgot(body.email()); return Map.of("accepted", true);

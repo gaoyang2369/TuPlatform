@@ -1,0 +1,6 @@
+<view class="card">
+  <view wx:if="{{loading}}" class="skeleton">正在读取账号…</view>
+  <block wx:elif="{{error}}"><view class="error">{{error}}</view><button bindtap="refresh">重试</button></block>
+  <block wx:elif="{{name}}"><text class="pill">{{role}}</text><view class="title">{{name}}</view><view class="description">已连接邻课</view><button bindtap="logout">退出登录</button></block>
+  <block wx:else><view class="title">欢迎来到邻课</view><view class="empty">登录后查看你的邻课身份。</view><button bindtap="login">登录邻课</button></block>
+</view>

@@ -1,0 +1,12 @@
+{
+  "name": "linke-miniprogram",
+  "private": true,
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "test": "tsc --outDir dist && node --test tests/*.test.cjs"
+  },
+  "devDependencies": {
+    "miniprogram-api-typings": "^5.0.0",
+    "typescript": "~5.9.3"
+  }
+}

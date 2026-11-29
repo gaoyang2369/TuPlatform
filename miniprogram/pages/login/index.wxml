@@ -1,0 +1,7 @@
+<view class="card">
+  <view class="title">登录邻课</view>
+  <label>账号<input value="{{account}}" bindinput="accountInput" placeholder="输入邻课账号" /></label>
+  <label>密码<input password value="{{password}}" bindinput="passwordInput" placeholder="输入密码" maxlength="256" /></label>
+  <view wx:if="{{error}}" class="error">{{error}}</view>
+  <button bindtap="login" loading="{{loading}}" disabled="{{loading || !account || !password}}">登录</button>
+</view>

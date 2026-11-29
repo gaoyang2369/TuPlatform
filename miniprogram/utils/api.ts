@@ -1,0 +1,73 @@
+import { API_BASE_URL } from "./config"
+import { storage } from "./storage"
+
+type Method = "GET" | "POST" | "PUT" | "DELETE"
+type Body = string | Record<string, unknown> | ArrayBuffer
+interface Options {
+  url: string
+  method: Method
+  header: Record<string, string>
+  data?: Body
+  file?: { filePath: string; name: string; formData?: Record<string, string> }
+}
+type Transport = (options: Options) => Promise<{statusCode: number; data: unknown}>
+
+const wxTransport: Transport = ({ url, method, header, data, file }) =>
+  new Promise((resolve, reject) => {
+    if (file) wx.uploadFile({ url, header, ...file, success: resolve, fail: reject })
+    else wx.request({ url, method, header, data, success: resolve, fail: reject })
+  })
+
+export class ApiFailure extends Error {
+  constructor(readonly status: number, readonly code: string, message: string,
+    readonly fieldErrors: Record<string, string> = {}) { super(message) }
+}
+
+export class ApiClient {
+  constructor(private transport: Transport = wxTransport, private sessions = storage,
+    private expired: () => void = () => {}, private baseUrl = API_BASE_URL) {}
+
+  request<T>(path: string, method: Method = "GET", data?: Body, key?: string) {
+    return this.send<T>(path, method, data, key)
+  }
+
+  upload<T>(path: string, file: NonNullable<Options["file"]>, key?: string) {
+    return this.send<T>(path, "POST", undefined, key, file)
+  }
+
+  private async send<T>(path: string, method: Method, data?: Body, key?: string, file?: Options["file"]): Promise<T> {
+    const session = this.sessions.read()
+    const header: Record<string, string> = { "X-Client-Type": "miniprogram" }
+    if (session) {
+      header.Authorization = "Bearer " + session.sessionToken
+      header["X-Account-Id"] = session.account.id
+    }
+    if (key && method !== "GET") header["Idempotency-Key"] = key
+    if (data !== undefined) header["Content-Type"] = "application/json"
+    let response
+    try { response = await this.transport({ url: this.baseUrl + path, method, header, data, file }) }
+    catch { throw new ApiFailure(0, "NETWORK_ERROR", "连接失败，请检查网络后重试") }
+    const status = response.statusCode
+    if (status === 204) return undefined as T
+    let payload = response.data
+    if (typeof payload === "string") {
+      try { payload = JSON.parse(payload) }
+      catch { payload = undefined }
+    }
+    if (status < 200 || status >= 300) {
+      const error = payload as Partial<ApiFailure> | undefined
+      if ((status === 401 || error?.code === "SESSION_CHANGED") &&
+          session && this.sessions.read()?.sessionToken === session.sessionToken) {
+        this.sessions.clear()
+        this.expired()
+      }
+      throw new ApiFailure(status, error?.code ?? "REQUEST_FAILED", error?.message ?? "操作未完成，请重试", error?.fieldErrors)
+    }
+    if (payload === undefined) throw new ApiFailure(status, "INVALID_RESPONSE", "服务返回的数据无法读取")
+    return payload as T
+  }
+}
+
+export const api = new ApiClient(wxTransport, storage, () => {
+  wx.reLaunch({ url: "/pages/login/index?expired=1" })
+})

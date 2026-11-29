@@ -1,0 +1,29 @@
+{
+  "compileType": "miniprogram",
+  "projectname": "linke",
+  "appid": "touristappid",
+  "miniprogramRoot": "./",
+  "setting": {
+    "useCompilerPlugins": [
+      "typescript"
+    ],
+    "es6": true,
+    "urlCheck": false
+  },
+  "packOptions": {
+    "ignore": [
+      {
+        "type": "folder",
+        "value": "tests"
+      },
+      {
+        "type": "folder",
+        "value": "node_modules"
+      },
+      {
+        "type": "folder",
+        "value": "dist"
+      }
+    ]
+  }
+}
