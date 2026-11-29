@@ -90,7 +90,17 @@ class MatchService {
         Account a=actor(session);UUID after=ProfileService.pageCursor(cursor);
         List<Object> args=new ArrayList<>(List.of(a.id(),a.id(),after));
         String filter="(m.requester_id=? OR m.tutor_id=?) AND m.id<?";
-        if(state!=null&&!state.isBlank()) {if(!Set.of("WAITING","MUTUAL","REJECTED","WITHDRAWN","in_cooperation","completed","closed_no_deal").contains(state))throw ApiError.invalid("state","请选择有效进度");filter+=" AND n.state=?";args.add(state);}
+        if (state != null && !state.isBlank()) {
+            switch (state) {
+                case "active" -> filter += " AND n.state IN ('WAITING','MUTUAL','in_cooperation')";
+                case "ended" -> filter += " AND n.state IN ('closed_no_deal','REJECTED','WITHDRAWN')";
+                case "WAITING", "MUTUAL", "in_cooperation", "completed", "closed_no_deal", "REJECTED", "WITHDRAWN" -> {
+                    filter += " AND n.state=?";
+                    args.add(state);
+                }
+                default -> throw ApiError.invalid("state","请选择有效进度");
+            }
+        }
         if(requestId!=null) {filter+=" AND m.request_id=?";args.add(requestId);}
         var rows=db.queryForList(READ+"WHERE "+filter+" ORDER BY m.id DESC LIMIT 21",args.toArray());
         var result=new LinkedHashMap<String,Object>();result.put("items",rows.stream().limit(20).map(r->view(r,a.id())).toList());

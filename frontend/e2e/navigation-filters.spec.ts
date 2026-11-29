@@ -38,7 +38,7 @@ for(const identity of ["REQUESTER","TUTOR"] as const) {
     await expectMobileFit(page);
     await entry.click();await menu.getByRole("button",{name:"私密联系方式",exact:true}).click();
     await expect(menu).not.toBeVisible();
-    await expect(page.getByRole("heading",{name:"本人私密联系方式",exact:true})).toBeVisible();
+    await expect(page.getByRole("heading",{name:"私密联系方式",exact:true})).toBeVisible();
     await page.screenshot({path:path.resolve(import.meta.dirname,"../../.tools/navigation-filters/contacts-"+identity+"-"+info.project.name+".png"),fullPage:true});
     await page.locator("#contact-phone").fill("13800000000");await nav.getByRole("button",{name:target,exact:true}).click();await page.getByRole("dialog").getByRole("button",{name:"取消",exact:true}).click();
     await expect(page.locator("#contact-phone")).toHaveValue("13800000000");

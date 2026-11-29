@@ -2,7 +2,7 @@
 import {computed,nextTick,onMounted,ref} from "vue";
 import {api,ApiFailure} from "./account-api.ts";
 import type {Me} from "./account-api.ts";
-import {matchLabel, progressActions, type ProgressAction} from "./match-types.ts";
+import {matchFilterGroup, matchLabel, matchSummary, progressActions, type ProgressAction} from "./match-types.ts";
 import type {Match} from "./match-types.ts";
 import { ArrowLeft, ArrowRight, MessagesSquare } from "@lucide/vue";
 import { Button } from "@/components/ui/button";
@@ -22,7 +22,8 @@ import type {Contacts} from './contact-types.ts';
 import {updateQuery,restoreScroll} from "./navigation.ts";
 const props=defineProps<{me:Me;initialId?:string;requestId?:string}>();
 const emit=defineEmits<{expired:[];profile:[];requests:[];browse:[];contacts:[];changed:[]}>();
-const items=ref<Match[]>([]),detail=ref<Match|null>(null),cursor=ref<string|null>(null),state=ref(new URLSearchParams(location.search).get("state")||"");
+const items=ref<Match[]>([]),detail=ref<Match|null>(null),cursor=ref<string|null>(null);
+const state=ref(matchFilterGroup(new URLSearchParams(location.search).get("state")));
 const waitingForMe=computed(()=>items.value.filter(m=>m.waitingForMe));
 const orderedItems=computed(()=>[...items.value].sort((a,b)=>Number(b.waitingForMe)-Number(a.waitingForMe)));
 const busy=ref(false),error=ref(""),unknown=ref(false),conflict=ref(false),responseSaved=ref(false);
@@ -33,7 +34,7 @@ const matchGrid = ref<HTMLElement>();
 let pending:{path:string;body:unknown;key:string}|null=null;
 const confirmAction=ref(''),contacts=ref<Contacts|null>(null);
 const actionNames:Record<string,string>={accept:'接受意向',reject:'婉拒意向','withdraw-intent':'撤回意向',...Object.fromEntries(Object.entries(progressActions).map(([key,action])=>[key,action.label]))};
-const filters=[{value:'',label:'全部'},{value:'WAITING',label:'待回应'},{value:'MUTUAL',label:'已互选'},{value:'in_cooperation',label:'合作中'},{value:'completed',label:'已完结'},{value:'closed_no_deal',label:'暂未合作'},{value:'REJECTED',label:'已拒绝'},{value:'WITHDRAWN',label:'已撤回'}];
+const filters=[{value:'',label:'全部'},{value:'active',label:'进行中'},{value:'completed',label:'已完成'},{value:'ended',label:'已结束'}];
 function partner(m:Match){return m.myRole==='REQUESTER'?m.teacherSnapshot.displayName:m.submissionSnapshot.publisherDisplayName;}
 function source(m:Match){return m.requestId?m.submissionSnapshot.title:'直接邀请';}
 async function ask(action:string,event:MouseEvent){const trigger=event.currentTarget as HTMLElement;await run(async()=>{contacts.value=null;if(action==='accept')contacts.value=await api.request<Contacts>('/me/contacts');});if(error.value)return;await nextTick();trigger.focus();confirmAction.value=action;}
@@ -71,8 +72,7 @@ onMounted(async()=>{await refresh();await nextTick();restoreScroll();});
 <template>
 <section class="space-y-5 text-foreground [overflow-wrap:anywhere] sm:space-y-7" :class="selectedId && 'mx-auto max-w-4xl'" :aria-busy="busy">
   <header class="flex flex-wrap items-center justify-between gap-3">
-    <div class="space-y-1"><h1 ref="heading" tabindex="-1" class="scroll-mt-24 text-3xl font-bold tracking-tight sm:text-[40px]">撮合进度</h1>
-      <p class="text-[15px] text-secondary-foreground">{{ selectedId ? '查看回应，继续沟通。' : '查看收到和发出的意向，跟进每一次回应。' }}</p></div>
+    <h1 ref="heading" tabindex="-1" class="scroll-mt-24 text-3xl font-bold tracking-tight sm:text-[40px]">撮合进度</h1>
     <Button v-if="selectedId" variant="ghost" :disabled="busy" @click="back"><ArrowLeft/>返回列表</Button>
   </header>
   <div v-if="error || conflict" class="flex flex-wrap items-center justify-between gap-x-3 rounded-xl px-4 py-2 text-sm" :class="conflict ? 'bg-orange-50 text-orange-900' : 'bg-red-50 text-red-800'">
@@ -83,7 +83,7 @@ onMounted(async()=>{await refresh();await nextTick();restoreScroll();});
   <article v-if="detail" class="match-detail mx-auto max-w-4xl space-y-6 rounded-2xl border border-border bg-card p-5 shadow-sm sm:p-8">
     <div class="flex items-center gap-3"><UserAvatar :url="detail.avatar_url" :name="partner(detail)" class="size-11 rounded-xl text-xl"/><div><p class="text-sm text-muted-foreground">{{source(detail)}}</p><h2 class="text-xl font-bold">{{partner(detail)}}</h2></div><Badge variant="secondary" class="status-pill ml-auto" :class="detail.waitingForMe ? 'bg-orange-50 text-orange-800' : ''">{{matchLabel(detail)}}</Badge></div>
     <MatchStepper :state="detail.state" :shared="shared"/>
-    <div v-if="detail.state==='WAITING'" class="flex flex-wrap items-center justify-between gap-4 rounded-xl bg-slate-50 p-4"><div><h3 class="font-semibold">{{detail.waitingForMe?'期待你的回应':'意向已送达'}}</h3><p class="mt-1 text-sm text-secondary-foreground">{{detail.waitingForMe?'合适的话，接受后就可以联系沟通。':'对方接受后，即可查看彼此的联系方式。'}}</p></div><div class="flex flex-wrap items-center gap-2"><Button v-if="detail.canAccept" :disabled="busy||unknown||conflict" @click="ask('accept',$event)">接受意向</Button><Button v-if="detail.canReject" variant="ghost" :disabled="busy||unknown||conflict" @click="ask('reject',$event)">婉拒</Button><Button v-if="detail.canWithdraw" variant="ghost" :disabled="busy||unknown||conflict" @click="ask('withdraw-intent',$event)">撤回意向</Button></div></div>
+    <div v-if="detail.state==='WAITING'" class="flex flex-wrap items-center justify-between gap-4 rounded-xl bg-slate-50 p-4"><div><h3 class="font-semibold">{{detail.waitingForMe?'期待你的回应':'意向已送达'}}</h3><p class="mt-1 text-sm text-secondary-foreground">{{detail.waitingForMe?'接受后达成互选。':'对方接受后达成互选。'}}</p></div><div class="flex flex-wrap items-center gap-2"><Button v-if="detail.canAccept" :disabled="busy||unknown||conflict" @click="ask('accept',$event)">接受意向</Button><Button v-if="detail.canReject" variant="ghost" :disabled="busy||unknown||conflict" @click="ask('reject',$event)">婉拒</Button><Button v-if="detail.canWithdraw" variant="ghost" :disabled="busy||unknown||conflict" @click="ask('withdraw-intent',$event)">撤回意向</Button></div></div>
     <MatchLifecyclePanel :match="detail" :account-id="me.id" :shared="shared" :disabled="busy||unknown||conflict" @action="ask"/>
     <MatchReviews v-if="detail.state==='completed' || detail.hasPastReviews" :key="detail.roundId" :match="detail" @expired="emit('expired')"/>
     <ContactConsent :with-request-address="detail.myRole==='TUTOR' && !!detail.requestId" v-if="['MUTUAL','in_cooperation','completed'].includes(detail.state)" :key="detail.roundId" @visibility="shared=$event" :match-id="detail.id" :round-id="detail.roundId" @expired="emit('expired')" @contacts="emit('contacts')"/>
@@ -98,26 +98,28 @@ onMounted(async()=>{await refresh();await nextTick();restoreScroll();});
       <div class="flex max-w-full gap-1 overflow-x-auto rounded-2xl border border-border bg-card p-1.5" role="group" aria-label="筛选进度">
         <Button v-for="f in filters" :key="f.value" variant="ghost" class="shrink-0 rounded-full px-3 aria-pressed:bg-blue-50 aria-pressed:text-primary" :aria-pressed="state===f.value" :disabled="busy" @click="filter(f.value)">{{ f.label }}</Button>
       </div>
-      <span v-if="waitingForMe.length" class="reply-count rounded-full bg-orange-50 px-3 py-1 text-sm text-orange-800" role="status">{{waitingForMe.length}} 条待你回应{{cursor?'（已加载）':''}}</span>
+      <span v-if="waitingForMe.length" class="reply-count ml-auto rounded-full bg-orange-50 px-3 py-1 text-sm text-orange-800" role="status">{{waitingForMe.length}} 条待你回应{{cursor?'（已加载）':''}}</span>
     </div>
     <div v-if="!items.length && busy" role="status" class="space-y-3"><span class="sr-only">正在读取…</span><Skeleton class="h-40 w-full rounded-2xl"/></div>
     <div v-else-if="!items.length && !error" class="grid justify-items-center gap-3 rounded-2xl border border-border bg-card p-8 text-center"><MessagesSquare class="size-7 text-muted-foreground"/>
       <p>{{state?'暂无此状态的联系记录':'还没有联系记录'}}</p><Button variant="secondary" @click="emit('browse')">{{me.businessIdentity==='TUTOR'?'去浏览需求':'去发现老师'}}<ArrowRight/></Button>
     </div>
     <div ref="matchGrid" class="grid gap-6 md:grid-cols-2">
-      <article v-for="m in orderedItems" :key="m.id" class="match-row group relative isolate grid content-between gap-5 rounded-2xl border border-border bg-card p-5 shadow-sm transition hover:border-blue-200 hover:shadow-lg motion-safe:hover:-translate-y-0.5 motion-reduce:transition-none sm:p-6">
+      <article v-for="m in orderedItems" :key="m.id" class="match-row group relative isolate grid content-between gap-3 rounded-2xl border border-border bg-card p-5 shadow-sm transition hover:border-blue-200 hover:shadow-lg motion-safe:hover:-translate-y-0.5 motion-reduce:transition-none sm:p-6">
         <div class="flex items-start gap-3"><UserAvatar :url="m.avatar_url" :name="partner(m)" class="size-11 rounded-xl text-xl"/>
           <div class="min-w-0 flex-1"><h2 class="text-xl font-bold">{{ partner(m) }}</h2><p class="text-sm text-secondary-foreground">{{ source(m) }}</p></div>
           <Badge variant="secondary" :class="m.waitingForMe && 'bg-orange-50 text-orange-800'">{{ matchLabel(m) }}</Badge>
         </div>
-        <MatchStepper :state="m.state" :shared="m.contactsExchanged"/>
-        <div v-if="m.state==='completed' || m.hasPastReviews" class="contents [&>button]:relative [&>button]:z-10 [&>button]:justify-self-start">
-          <MatchReviews :key="m.roundId" :match="m" @expired="emit('expired')"/>
+        <div class="flex flex-wrap items-center gap-x-3 gap-y-1">
+          <p class="text-[15px] text-secondary-foreground" :class="(m.state==='completed' || m.hasPastReviews) && 'w-full'">{{ matchSummary(m) }}</p>
+          <div v-if="m.state==='completed' || m.hasPastReviews" class="[&>button]:relative [&>button]:z-10">
+            <MatchReviews :key="m.roundId" :match="m" @expired="emit('expired')"/>
+          </div>
+          <button type="button" class="card-open ml-auto" :class="m.waitingForMe && 'enabled:text-primary'" :disabled="busy" :data-match-open="m.id"
+            :aria-label="`${m.waitingForMe ? '去回应' : m.state==='MUTUAL' ? '去联系' : '查看详情'}：${partner(m)}的撮合进度`" @click="open(m.id)">
+            {{ m.waitingForMe ? '去回应' : m.state==='MUTUAL' ? '去联系' : '查看详情' }}<ArrowRight class="size-4" aria-hidden="true"/>
+          </button>
         </div>
-        <button type="button" class="card-open justify-self-end" :class="m.waitingForMe && 'enabled:text-primary'" :disabled="busy" :data-match-open="m.id"
-          :aria-label="`${m.waitingForMe ? '去回应' : m.state==='MUTUAL' ? '去联系' : '查看详情'}：${partner(m)}的撮合进度`" @click="open(m.id)">
-          {{ m.waitingForMe ? '去回应' : m.state==='MUTUAL' ? '去联系' : '查看详情' }}<ArrowRight class="size-4" aria-hidden="true"/>
-        </button>
       </article>
     </div>
     <Button v-if="cursor" variant="secondary" :disabled="busy" @click="run(()=>list(true))">加载更多进度</Button>

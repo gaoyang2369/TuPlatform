@@ -17,13 +17,22 @@ async function login(page:Page,actor:User){await page.goto("/?view=profile");awa
 async function prepared(page:Page){
   const owner=user("REQUESTER");await login(page,owner);
   await page.locator("#field-displayName").fill("合成需求方展示名");await page.getByRole("button",{name:"保存资料",exact:true}).click();await expect(page.locator(".feedback-toast").getByRole("status")).toContainText("资料已保存");
-  await page.getByRole("button",{name:"我的需求",exact:true}).click();await page.getByRole("button",{name:"新建需求草稿"}).click();
+  await page.getByRole("button",{name:"我的需求",exact:true}).click();await page.getByRole("button",{name:"新建需求"}).click();
   await page.getByLabel("需求标题",{exact:false}).fill("合成绘画公开需求");await page.getByRole("group",{name:"服务类别",exact:true}).getByRole("radio",{name:"绘画",exact:true}).check();await page.getByRole("group",{name:"服务对象阶段",exact:true}).getByRole("radio",{name:"成年",exact:true}).check();await page.getByLabel("公开街道").selectOption("坪山街道");await page.getByLabel("具体地址").fill("合成私密花园3栋");await page.getByLabel("目标与现状",{exact:false}).fill("希望从绘画基础开始，纯合成资料。");
   await page.getByRole("button",{name:"保存并下一步"}).click();await page.getByLabel("预算下限").fill("1000.01");await page.getByLabel("预算上限").fill("1800.99");await page.getByLabel("单次时长（小时）",{exact:true}).fill("1.5");await page.getByRole("group",{name:"频率",exact:true}).getByRole("radio",{name:"可协商",exact:true}).check();await page.getByRole("radio",{name:"填写精确时间",exact:true}).check();await page.getByRole("button",{name:"添加时段"}).click();await page.getByRole("button",{name:"保存并预览"}).click();
   await expect(page.getByRole("button",{name:"确认提交审核",exact:true})).toBeDisabled();
   return owner;
 }
-async function submit(page:Page){await page.getByRole("radio",{name:"我为已满18岁的本人发布本条需求。",exact:true}).check();if(await page.getByRole("checkbox",{name:/我已阅读并同意/}).count()) await page.getByRole("checkbox",{name:/我已阅读并同意/}).check();await page.getByRole("button",{name:"确认提交审核",exact:true}).click();await expect(page.getByRole("heading",{name:"需求进度",exact:true})).toBeVisible();await expect(page.getByText("待审核",{exact:true})).toBeVisible();}
+async function submit(page:Page) {
+  await page.getByRole("radio",{name:"我为已满18岁的本人发布本条需求。",exact:true}).check();
+  const policies=page.getByRole("checkbox",{name:/我已阅读并同意/});
+  if (await policies.count()) await policies.check();
+  await page.getByRole("button",{name:"确认提交审核",exact:true}).click();
+  await expect(page.getByRole("heading",{name:"需求进度",exact:true})).toBeVisible();
+  await expect(page.getByText("待审核",{exact:true})).toBeVisible();
+  await expect(page.getByText("审核期间不可编辑或撤回。")).toBeVisible();
+  await expect(page.getByText("草稿自动保存，审核通过后公开。")).toHaveCount(0);
+}
 async function csrfHeaders(page:Page,actor:User){const csrf=await(await page.request.get("/api/v1/auth/csrf")).json();return {[csrf.headerName]:csrf.token,"X-Account-Id":actor.id};}
 async function latestRequest(page:Page){const result=await(await page.request.get("/api/v1/me/requests")).json();return result.items[0];}
 async function reopenRequest(page: Page) {
@@ -55,13 +64,17 @@ test("提交、驳回修改重提、审核公开、匿名浏览及到期不可�
     await reviewer.getByRole("button",{name:"返回审核队列",exact:true}).click();await reviewer.getByRole("button",{name:"核对提交",exact:true}).click();await expect(reviewer.getByText("上次驳回理由：请补充学习目标，再次提交。",{exact:true})).toBeVisible();await expect(reviewer.getByText("已补充：希望能够独立完成基础静物绘画。",{exact:true})).toBeVisible();
     expect(await reviewer.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true);await reviewer.screenshot({path:path.join(root,`.tools/stage3-browser/review-${info.project.name}.png`),fullPage:true});
     await reviewer.getByRole("radio",{name:"通过审核并公开",exact:true}).check();await reviewer.getByRole("button",{name:"核对并确认审核"}).click();await reviewer.getByRole("button",{name:"确认通过并公开",exact:true}).click();await expect(reviewer.getByRole("dialog", {name:"核对提交", exact:true}).getByText("已通过",{exact:true})).toBeVisible();
-    await reopenRequest(page);await expect(page.getByText("招募中",{exact:true})).toBeVisible();await expect(page.getByLabel("需求标题",{exact:false})).toHaveCount(0);
+    await reopenRequest(page);
+    await expect(page.getByText("招募中",{exact:true})).toBeVisible();
+    await expect(page.getByText("已公开招募，内容不可直接修改。")).toBeVisible();
+    await expect(page.getByLabel("需求标题",{exact:false})).toHaveCount(0);
     await visitor.reload();await visitor.getByRole("button",{name:"浏览需求",exact:true}).click();await visitor.getByRole("button",{name:"查看需求"}).click();await expect(visitor.getByRole("heading",{name:"合成绘画公开需求",exact:true})).toBeVisible();await expect(visitor.getByText("发布者：合成需求方展示名",{exact:true})).toBeVisible();await expect(visitor.getByText("本次私有发布声明",{exact:true})).toHaveCount(0);await expect(visitor.getByText("审核有效期限",{exact:false})).toHaveCount(0);
     const publicJson=await(await visitor.request.get("/api/v1/public/requests/"+second.id)).json();for(const name of ["publisherDeclaration","declarationVersion","expiresAt","submittedAt","reviewFeedback","email","phone","wechat","ownerId"])expect(publicJson).not.toHaveProperty(name);
     expect(await visitor.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true);await visitor.screenshot({path:path.join(root,`.tools/stage3-browser/public-${info.project.name}.png`),fullPage:true});
     await visitor.reload();await expect(visitor.getByRole("heading",{name:"合成绘画公开需求",exact:true})).toBeVisible();
     fixture("expire",second.id);await visitor.reload();await expect(visitor.getByRole("alert")).toContainText("需求不存在或当前不可查看");await expect(visitor.getByRole("heading",{name:"合成绘画公开需求",exact:true})).toHaveCount(0);
     await reopenRequest(page);await expect(page.getByText("已到期",{exact:true})).toBeVisible();
+    await expect(page.getByText("已停止公开，可修改后重新提交。")).toBeVisible();
   }finally{await operations.close();await anonymous.close();}
 });
 

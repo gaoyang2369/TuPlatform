@@ -22,7 +22,7 @@ async function write(page:Page,u:User,url:string,body:unknown,method='PUT',key=c
 }
 async function saveContacts(page:Page,phone:string,wechat:string){
   await chooseAccountAction(page, "私密联系方式");
-  await expect(page.getByRole('heading',{name:'本人私密联系方式'})).toBeVisible();
+  await expect(page.getByRole('heading',{name:'私密联系方式'})).toBeVisible();
   await page.getByLabel('手机号（选填，+86）').fill(phone);await page.getByLabel('微信号（选填）').fill(wechat);
   await page.getByRole('button',{name:'保存私密联系方式',exact:true}).click();await page.getByRole('button',{name:'确认保存',exact:true}).click();await expect(page.getByRole('status').filter({hasText:'私密联系方式已保存'})).toContainText('私密联系方式已保存');
 }
@@ -35,7 +35,7 @@ async function prepare(ownerPage:Page,tutorPage:Page,operatorPage:Page,ui=false)
   await tutorPage.getByRole('button',{name:'保存资料',exact:true}).click();await expect(tutorPage.locator('.feedback-toast').getByRole('status')).toContainText('资料已保存');await chooseAccountAction(tutorPage, "个人资料");await tutorPage.getByRole('button',{name:'预览并公开'}).click();await tutorPage.getByRole('button',{name:'确认公开资料'}).click();await expect(tutorPage.getByText('已公开',{exact:true})).toBeVisible();
   let request:string;
   if(ui){
-    await ownerPage.getByRole('button',{name:'我的需求',exact:true}).click();await ownerPage.getByRole('button',{name:'新建需求草稿'}).click();
+    await ownerPage.getByRole('button',{name:'我的需求',exact:true}).click();await ownerPage.getByRole('button',{name:'新建需求'}).click();
     await ownerPage.getByLabel('需求标题',{exact:false}).fill('合成联系方式闭环');await ownerPage.getByRole("group",{name:"服务类别",exact:true}).getByRole("radio",{name:"绘画",exact:true}).check();await ownerPage.getByRole("group",{name:"服务对象阶段",exact:true}).getByRole("radio",{name:"成年",exact:true}).check();await ownerPage.getByLabel("公开街道").selectOption("坪山街道");await ownerPage.getByLabel("具体地址").fill("合成私密花园3栋");await ownerPage.getByLabel('目标与现状',{exact:false}).fill('合成绘画目标');
     await ownerPage.getByRole("group",{name:"服务方式",exact:true}).getByRole("radio",{name:"线上",exact:true}).check();
     await ownerPage.getByRole('button',{name:'保存并下一步'}).click();await ownerPage.getByLabel('预算下限').fill('100');await ownerPage.getByLabel('预算上限').fill('200');await ownerPage.getByLabel('单次时长（小时）',{exact:true}).fill('1.5');await ownerPage.getByRole("group",{name:"频率",exact:true}).getByRole("radio",{name:"可协商",exact:true}).check();await ownerPage.getByRole('radio',{name:'填写精确时间',exact:true}).check();await ownerPage.getByRole('button',{name:'添加时段'}).click();await ownerPage.getByRole('button',{name:'保存并预览'}).click();
@@ -248,7 +248,7 @@ test('直接邀请双方从交换联系方式到合作完结解锁互评',async(
       await expect(stages.locator('[aria-current="step"]')).toContainText('完结互评');
       expect(await participant.evaluate(()=>document.documentElement.scrollWidth <= innerWidth)).toBe(true);
       await participant.getByRole('button', { name: '返回列表' }).click();
-      await participant.getByRole('button', { name: '已完结', exact: true }).click();
+      await participant.getByRole('button', { name: '已完成', exact: true }).click();
       await expect(participant.locator('.match-row')).toHaveCount(1);
     }
     async function review(p: Page, dimensions: string[], tag: string, content: string) {
@@ -327,7 +327,7 @@ test('旧关系一次同意即可交换，变更需重新确认，丢失响应�
     await agree(page);await expect(page.getByRole('button',{name:'重试同一次授权操作'})).toBeVisible();const g=await(await tp.request.get(`/api/v1/matches/${m.id}/contact-consent`)).json();expect(g.canViewContacts).toBe(true);
     expect((await write(tp,data.tutor,`/matches/${m.id}/contact-consent`,{roundId:m.roundId,expectedGrantVersion:g.version},'DELETE')).ok()).toBe(true);
     await page.getByRole('button',{name:'重试同一次授权操作'}).click();await expect(page.getByRole('button',{name:'重试同一次授权操作'})).toHaveCount(0);await expect(page.getByTestId('shared-contacts')).toHaveCount(0);expect(keys).toHaveLength(2);expect(new Set(keys).size).toBe(1);
-    await refresh(tp);await agree(tp);await reveal(tp);await expect(tp.getByTestId('shared-contacts')).toContainText('owner_contact');await saveContacts(page,'13800000003','changed_owner');hidden(await(await tp.request.get(`/api/v1/matches/${m.id}/contact-consent`)).json());await refresh(tp);await expect(tp.getByText('联系方式有更新，确认后即可继续交换。')).toBeVisible();await agree(tp);await progress(page);await agree(page);await reveal(page);await expect(page.getByTestId('shared-contacts')).toContainText('tutor_contact');await refresh(tp);await reveal(tp);await expect(tp.getByTestId('shared-contacts')).toContainText('changed_owner');
+    await refresh(tp);await agree(tp);await reveal(tp);await expect(tp.getByTestId('shared-contacts')).toContainText('owner_contact');await saveContacts(page,'13800000003','changed_owner');hidden(await(await tp.request.get(`/api/v1/matches/${m.id}/contact-consent`)).json());await refresh(tp);await expect(tp.getByText('联系方式有更新，需双方重新确认。')).toBeVisible();await agree(tp);await progress(page);await agree(page);await reveal(page);await expect(page.getByTestId('shared-contacts')).toContainText('tutor_contact');await refresh(tp);await reveal(tp);await expect(tp.getByTestId('shared-contacts')).toContainText('changed_owner');
   }finally{await tc.close();await oc.close();}
 });
 

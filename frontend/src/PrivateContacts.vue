@@ -4,7 +4,6 @@ import {api,ApiFailure} from './account-api.ts';
 import type {Contacts} from './contact-types.ts';
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
-import { LockKeyhole, ShieldCheck } from "@lucide/vue";
 import ConfirmDialog from './ConfirmDialog.vue';
 const emit=defineEmits<{expired:[]}>();
 const saved=ref<Contacts|null>(null),latest=ref<Contacts|null>(null),busy=ref(false),conflict=ref(false),error=ref(''),notice=ref('');
@@ -36,7 +35,7 @@ onBeforeUnmount(()=>{alive=false;window.removeEventListener('beforeunload',befor
 <template>
 <section class="space-y-5 text-foreground [overflow-wrap:anywhere]">
   <header class="flex flex-wrap items-center justify-between gap-3">
-    <div><h1 class="text-3xl font-bold tracking-tight">本人私密联系方式</h1><p class="mt-2 text-[15px] text-secondary-foreground">仅在双方同意后向对方展示，邮箱始终保密。</p></div>
+    <div><h1 class="text-3xl font-bold tracking-tight">私密联系方式</h1><p class="mt-1 text-[15px] text-secondary-foreground">仅在双方同意后交换，邮箱始终保密。</p></div>
   </header>
   <div v-if="conflict || error" class="flex flex-wrap items-center justify-between gap-x-3 rounded-xl px-4 py-2 text-sm" :class="conflict ? 'bg-orange-50 text-orange-900' : 'bg-red-50 text-red-800'">
     <div>
@@ -49,15 +48,13 @@ onBeforeUnmount(()=>{alive=false;window.removeEventListener('beforeunload',befor
   <div v-if="latest" class="space-y-3 rounded-xl bg-orange-50 p-4"><h2 class="font-bold">最新保存内容</h2><p>手机号：{{latest.phone?'+86 '+latest.phone:'未填写'}}；微信：{{latest.wechat||'未填写'}}</p>
     <div class="flex flex-wrap gap-2"><Button variant="secondary" @click="useLatest()">载入最新内容，放弃输入</Button><Button variant="outline" @click="useLatest(true)">已核对，保留输入</Button></div></div>
   <form v-if="saved" class="rounded-2xl border border-border bg-card p-5 shadow-sm sm:p-8" @submit.prevent="requestSave">
-    <fieldset :disabled="busy" class="space-y-5"><legend class="mb-3 flex items-center gap-2 text-xl font-bold"><LockKeyhole class="size-5"/>仅本人维护</legend>
-      <p v-if="!saved.phone && !saved.wechat" class="text-sm text-secondary-foreground">尚未填写联系方式。手机号和微信均为选填，可在互选后补充。</p>
+    <fieldset :disabled="busy" class="space-y-5"><legend class="sr-only">仅本人维护</legend>
+      <p v-if="!saved.phone && !saved.wechat" class="text-sm text-secondary-foreground">尚未填写联系方式，可在互选后补充。</p>
       <div class="grid gap-5 sm:grid-cols-2">
-        <div><label for="contact-phone">手机号（选填，+86）</label><input id="contact-phone" v-model="form.phone" aria-describedby="phone-help" type="tel" inputmode="numeric" autocomplete="tel-national" pattern="1[0-9]{10}" placeholder="输入手机号">
-          <small id="phone-help">暂支持中国大陆 +86，以 1 开头的 11 位数字。清空后保存即删除。</small></div>
-        <div><label for="contact-wechat">微信号（选填）</label><input id="contact-wechat" v-model="form.wechat" aria-describedby="wechat-help" autocomplete="off" placeholder="输入微信号">
-          <small id="wechat-help">1—64 个字符，不含空格、换行或控制字符。清空后保存即删除。</small></div>
+        <div><label for="contact-phone">手机号（选填，+86）</label><input id="contact-phone" v-model="form.phone" aria-describedby="contact-help" type="tel" inputmode="numeric" autocomplete="tel-national" pattern="1[0-9]{10}" placeholder="11 位中国大陆手机号"></div>
+        <div><label for="contact-wechat">微信号（选填）</label><input id="contact-wechat" v-model="form.wechat" aria-describedby="contact-help" autocomplete="off" placeholder="1–64 位微信号，不含空格"></div>
       </div>
-      <p class="flex items-start gap-2 rounded-xl bg-slate-50 p-4 text-sm leading-6 text-secondary-foreground"><ShieldCheck class="mt-0.5 size-4 shrink-0"/>修改或删除已分享的字段后，相关联系记录会停止展示，直到双方重新确认。</p>
+      <p id="contact-help" class="text-sm text-secondary-foreground">清空保存即删除，已分享项变更需双方再确认。</p>
       <div class="contact-save-bar flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between sm:gap-6">
         <span class="save-state flex items-center gap-2 text-sm text-secondary-foreground" role="status"><span aria-hidden="true" class="size-2 rounded-full" :class="dirty?'bg-neighborhood-orange':'bg-slate-400'"/>{{busy?'正在保存…':dirty?'尚未保存的修改':'所有修改已保存'}}</span>
         <Button type="submit" class="h-11 rounded-xl" :disabled="busy||conflict||!dirty">保存私密联系方式</Button>
@@ -70,6 +67,5 @@ onBeforeUnmount(()=>{alive=false;window.removeEventListener('beforeunload',befor
 <style scoped>
 @reference "./styles/theme.css";
 label { @apply block text-sm font-semibold; }
-input { @apply field-control my-2; }
-small { @apply block text-xs leading-5 text-muted-foreground; }
+input { @apply field-control mt-2; }
 </style>

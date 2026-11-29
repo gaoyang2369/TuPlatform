@@ -93,6 +93,58 @@ class MatchDatabaseTest {
     private MatchView act(User user,MatchView m,String action){return matches.respond(user.session(),m.id(),response(m),key(),action);}
     private void expire(Setup s){db.update("UPDATE request_submissions SET submitted_at=clock_timestamp()-interval '16 days',expires_at=clock_timestamp() WHERE id=?",s.submission());}
     private StartMatch direct(User tutor,long version,String message){return new StartMatch(null,null,"DIRECT_INVITATION",tutor.id(),version,message);}
+    private List<UUID> matchIds(Map<String,Object> page) {
+        return ((List<?>)page.get("items")).stream().map(MatchView.class::cast).map(MatchView::id).toList();
+    }
+
+    @Test void listFiltersCurrentRoundsBeforePaginationAndKeepsExactStates() throws Exception {
+        var s = setup();
+        var tutor = s.tutor();
+        String session = tutor.session();
+        var waiting = start(s, true);
+        contacts.save(session, new SaveContacts(0L, null, "synthetic_tutor"));
+        var expected = new LinkedHashMap<String,UUID>();
+        expected.put("WAITING", waiting.id());
+        for (String state : List.of("MUTUAL","in_cooperation","completed","closed_no_deal","REJECTED","WITHDRAWN")) {
+            var owner = user("REQUESTER");
+            contacts.save(owner.session(), new SaveContacts(0L, null, "synthetic_owner"));
+            var invitation = new StartMatch(null,null,"DIRECT_INVITATION",tutor.id(),s.teacherVersion(),"",new ContactExchange(true,1L));
+            var m = matches.start(owner.session(), invitation, key()).match();
+            if (state.equals("WITHDRAWN")) act(owner,m,"WITHDRAW");
+            else if (state.equals("REJECTED")) act(tutor,m,"REJECT");
+            else {
+                var mutual = matches.respond(session,m.id(),new RespondMatch(m.roundId(),m.version(),new ContactExchange(true,1L)),key(),"ACCEPT");
+                switch (state) {
+                    case "completed" -> finish(owner,tutor,mutual);
+                    case "closed_no_deal" -> act(owner,mutual,"close-no-deal");
+                    case "in_cooperation" -> act(tutor,act(owner,mutual,"request-cooperation"),"confirm-cooperation");
+                }
+            }
+            expected.put(state, m.id());
+        }
+        expected.forEach((state,id) -> assertEquals(List.of(id),matchIds(matches.list(session,null,state,null)),state));
+        assertEquals(Set.copyOf(expected.values()),Set.copyOf(matchIds(matches.list(session,null,"",null))));
+        assertEquals(Set.of(expected.get("closed_no_deal"),expected.get("REJECTED"),expected.get("WITHDRAWN")),
+            Set.copyOf(matchIds(matches.list(session,null,"ended",null))));
+        assertEquals(List.of(waiting.id()),matchIds(matches.list(session,null,"active",s.request())));
+        assertTrue(matchIds(matches.list(s.operator().session(),null,"active",null)).isEmpty());
+        var invalid = assertThrows(ApiError.class, () -> matches.list(session,null,"unknown",null));
+        assertEquals(422,invalid.status);
+        assertTrue(invalid.fields.containsKey("state"));
+
+        var active = new ArrayList<>(List.of(waiting.id(),expected.get("MUTUAL"),expected.get("in_cooperation")));
+        for (int i = 0; i < 18; i++) {
+            active.add(matches.start(user("REQUESTER").session(),direct(tutor,s.teacherVersion(),""),key()).match().id());
+        }
+        active.sort(Comparator.comparing(UUID::toString).reversed());
+        var first = matches.list(session,null,"active",null);
+        assertEquals(active.subList(0,20),matchIds(first));
+        assertEquals(active.get(19).toString(),first.get("nextCursor"));
+        var last = matches.list(session,(String)first.get("nextCursor"),"active",null);
+        assertEquals(active.subList(20,21),matchIds(last));
+        assertNull(last.get("nextCursor"));
+    }
+
     @Test void directInvitationNeedsNoRequestAndCapturesOnlyNameAndOptionalMessage() throws Exception {
         var owner=user("REQUESTER");var tutor=user("TUTOR");long version=publish(tutor);String receipt=key();var body=direct(tutor,version,"  想了解周末课程  ");
         var result=matches.start(owner.session(),body,receipt);var m=result.match();

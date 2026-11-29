@@ -4,7 +4,7 @@ import PolicyConsent from "./PolicyConsent.vue";
 import { computed, defineAsyncComponent, nextTick, onBeforeUnmount, onMounted, reactive, ref } from "vue";
 import { api, ApiFailure } from "./account-api.ts";
 import { motion, useReducedMotion } from "motion-v";
-import { BookOpen, ChevronDown, Ellipsis, Compass, ClipboardList, MessagesSquare, ShieldCheck, GraduationCap, Mail, Users, Search } from "@lucide/vue";
+import { ArrowLeft, BookOpen, ChevronDown, Ellipsis, Compass, ClipboardList, MessagesSquare, ShieldCheck, GraduationCap, Mail, Users, Search } from "@lucide/vue";
 import { Popover, PopoverTrigger, PopoverContent } from "@/components/ui/popover";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -540,7 +540,7 @@ onBeforeUnmount(() => { pendingRead++;clearInterval(pendingTimer);stopHistory?.(
         <FeedbackToast v-if="error" :key="'error-' + messageSequence" :message="error" kind="error" :field-errors="fieldErrors" @field="focusProfileField" />
         <FeedbackToast v-else-if="notice" :key="'notice-' + messageSequence" :message="notice" kind="success" />
         <p v-if="me?.operatorGranted && !me.email" class="mb-4 rounded-xl bg-slate-100 p-4 text-sm text-secondary-foreground">运营账号未绑定邮箱，忘记密码请通过维护操作重置。</p>
-        <div v-if="returnTarget && ['profile','contacts','requests'].includes(screen)" class="mb-5 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-border bg-card p-4 text-sm"><span>处理完成后，可以继续查看刚才的对象。</span><Button variant="secondary" class="h-11 rounded-xl" :disabled="busy" @click="continueBrowsing">返回刚才的页面</Button></div>
+        <Button v-if="returnTarget && ['profile','contacts','requests'].includes(screen)" variant="ghost" class="mb-2 min-h-11 text-secondary-foreground" :disabled="busy" @click="continueBrowsing"><ArrowLeft aria-hidden="true"/>返回刚才查看的页面</Button>
 
         <section v-if="screen==='home'" class="mx-auto max-w-5xl space-y-6">
           <div class="rounded-2xl border border-border bg-card p-6 shadow-sm sm:p-10">

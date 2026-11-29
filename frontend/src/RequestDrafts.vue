@@ -277,8 +277,8 @@ defineExpose({requestLeave});
   <section class="draft-page space-y-5 text-foreground [overflow-wrap:anywhere]" :class="view==='edit' && 'mx-auto max-w-4xl'">
     <header class="flex flex-wrap items-center justify-between gap-3">
       <div><h1 ref="heading" tabindex="-1" class="scroll-mt-24 text-3xl font-bold tracking-tight sm:text-[40px]">{{ view==='list'?'我的需求':current?.status==='DRAFT'?'填写需求草稿':'需求进度' }}</h1>
-        <p class="mt-1 text-[15px] text-secondary-foreground">填写时会自动保存草稿，提交并通过审核后才会公开。</p></div>
-      <Button v-if="view==='list'" class="h-11 rounded-xl" :disabled="busy" @click="create"><Plus/>新建需求草稿</Button>
+        <p v-if="view==='edit' && current?.status==='DRAFT'" class="mt-1 text-[15px] text-secondary-foreground">草稿自动保存，审核通过后公开。</p></div>
+      <Button v-if="view==='list'" class="h-11 rounded-xl" :disabled="busy" @click="create"><Plus/>新建需求</Button>
       <Button v-else variant="outline" :disabled="busy" @click="requestLeave(returnToList)">返回我的需求</Button>
     </header>
     <div v-if="error" ref="errorSummary" tabindex="-1" class="message error scroll-mt-32" role="alert"><p>{{ error }}</p><ul v-if="Object.keys(fieldErrors).length"><li v-for="(value,name) in fieldErrors" :key="name" :id="'error-'+name"><Button type="button" variant="ghost" class="h-auto max-w-full whitespace-normal text-left" @click="focusField(String(name))">{{ fieldNames[name]||name }}：{{ value }} · 返回填写</Button></li></ul>
@@ -286,7 +286,7 @@ defineExpose({requestLeave});
     </div><FeedbackToast v-if="message" :key="feedbackId" :message="message" kind="success" />
     <template v-if="view==='list'">
       <div v-if="!items.length && busy" role="status" class="grid gap-6 md:grid-cols-2"><span class="sr-only">正在读取需求…</span><Skeleton v-for="i in 2" :key="i" class="h-40 rounded-2xl"/></div>
-      <div v-else-if="!items.length && !error" class="grid justify-items-center gap-3 rounded-2xl border border-border bg-card p-8 text-center"><FilePenLine class="size-7 text-muted-foreground"/><p>暂时没有已保存的需求，点击“新建需求草稿”开始填写。</p></div>
+      <div v-else-if="!items.length && !error" class="grid justify-items-center gap-3 rounded-2xl border border-border bg-card p-8 text-center"><FilePenLine class="size-7 text-muted-foreground"/><p>暂时没有已保存的需求，点击「新建需求」开始填写。</p></div>
       <div v-else ref="requestGrid" class="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
         <article v-for="item in items" :key="item.id" class="group relative isolate flex min-w-0 flex-col gap-4 rounded-2xl border border-border bg-card p-5 shadow-sm transition hover:border-blue-200 hover:shadow-lg motion-safe:hover:-translate-y-0.5 motion-reduce:transition-none sm:p-6">
           <div class="flex items-center gap-2"><Badge variant="secondary" :class="statusColor(item.status)">{{ statusNames[item.status] || item.status }}</Badge><span v-if="item.status==='DRAFT'" class="text-xs text-muted-foreground">仅本人可见</span></div>
@@ -307,11 +307,13 @@ defineExpose({requestLeave});
       <Button v-if="nextCursor" variant="secondary" :disabled="busy" @click="run(()=>list(true))">加载更多</Button><Button v-if="error" variant="secondary" :disabled="busy" @click="run(()=>list())">重新读取</Button>
     </template>
     <article v-else-if="current && current.status!=='DRAFT'" class="form-card">
-      <Badge variant="secondary" :class="statusColor(current.status)">{{ statusNames[current.status] }}</Badge>
-      <p v-if="current.status==='PENDING_REVIEW'" class="privacy-note">正在等待运营审核，当前仅本人可见。待审期间不可编辑或撤回。</p>
+      <div class="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-secondary-foreground">
+        <Badge variant="secondary" :class="statusColor(current.status)">{{ statusNames[current.status] }}</Badge>
+        <span v-if="current.status==='PENDING_REVIEW'">审核期间不可编辑或撤回。</span>
+        <span v-else-if="current.status==='OPEN'">已公开招募，内容不可直接修改。</span>
+        <span v-else-if="current.status==='EXPIRED'">已停止公开，可修改后重新提交。</span>
+      </div>
       <RecommendedTeachers :disabled="busy" v-if="current.status==='PENDING_REVIEW'" :request-id="current.id" @open="emit('teacher',$event)" @expired="emit('expired')"/>
-      <p v-if="current.status==='OPEN'" class="privacy-note">已审核通过，当前招募中。公开内容为本次提交版本，不能直接修改或暂停。</p>
-      <p v-if="current.status==='EXPIRED'" class="privacy-note">需求已到期，不再公开。你可以主动修改后重新提交并等待审核。</p>
       <p v-if="current.latestSubmission?.reviewFeedback" class="message warning">驳回理由：{{ current.latestSubmission.reviewFeedback }}</p>
       <RequestSummary :fields="current.latestSubmission?.fields??current.fields" :display-name="current.latestSubmission?.publisherDisplayName" />
       <details v-if="current.latestSubmission"><summary>本次提交声明（仅本人及审核人员可见）</summary><p>{{ declarationNames[current.latestSubmission.publisherDeclaration] }}</p></details>

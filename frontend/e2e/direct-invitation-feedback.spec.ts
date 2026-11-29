@@ -85,7 +85,28 @@ test('本人联系方式读取中、失败与首次填写入口', async ({ page 
   await expect(page.getByRole('alert')).toContainText('暂时无法读取联系方式');
   await page.getByRole('button', { name: '读取最新内容' }).click();
   await expect(page.getByText(/尚未填写联系方式/)).toBeVisible();
+  await expect(page.getByLabel('手机号（选填，+86）')).toHaveAttribute('placeholder','11 位中国大陆手机号');
+  await expect(page.getByLabel('微信号（选填）')).toHaveAttribute('placeholder','1–64 位微信号，不含空格');
   await expect(page.getByRole('button', { name: '读取最新内容' })).toHaveCount(0);
   await expect(page.getByRole('button', { name: '保存私密联系方式' })).toBeDisabled();
   await page.screenshot({path: path.resolve(import.meta.dirname, '../../.tools/direct-invitations/private-' + info.project.name + '.png')});
+});
+
+test('从联系方式返回原撮合详情时仍核对未保存的输入',async({page})=>{
+  const state=await fixture(page);
+  const destination='/?view=matches&match=direct';
+  await page.goto('/?view=contacts&returnTo='+encodeURIComponent(destination));
+  const back=page.getByRole('button',{name:'返回刚才查看的页面'});
+  await page.getByLabel('微信号（选填）').fill('synthetic_edit');
+  await back.focus();
+  await page.keyboard.press('Enter');
+  const dialog=page.getByRole('dialog',{name:'放弃尚未保存的修改？'});
+  await dialog.getByRole('button',{name:'取消'}).click();
+  await expect(back).toBeFocused();
+  await expect(page.getByLabel('微信号（选填）')).toHaveValue('synthetic_edit');
+  await back.click();
+  await dialog.getByRole('button',{name:'放弃并离开'}).click();
+  await expect(page).toHaveURL(url=>url.pathname+url.search===destination);
+  await expect(page.getByLabel('撮合阶段')).toBeVisible();
+  expect(state.contactWrites).toBe(0);
 });

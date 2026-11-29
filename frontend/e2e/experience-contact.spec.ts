@@ -10,7 +10,7 @@ async function fixture(page:Page){
     if(p==='/me/profile')return route.fulfill({json:{displayName:'合成老师',version:1,teacher}});
     if(p==='/profile-options')return route.fulfill({json:{categoryCodes:['DRAWING'],serviceModes:['ONLINE'],areaCodes:[]}});
     if(p==='/auth/csrf')return route.fulfill({json:{token:'csrf',headerName:'X-XSRF-TOKEN'}});
-    if(p==='/me/matches')return route.fulfill({json:{items:state.empty||url.searchParams.get('state')==='REJECTED'?[]:[match,{...match,id:'other',waitingForMe:false,canAccept:false,canReject:false}],nextCursor:null}});
+    if(p==='/me/matches')return route.fulfill({json:{items:state.empty||url.searchParams.get('state')==='ended'?[]:[match,{...match,id:'other',waitingForMe:false,canAccept:false,canReject:false}],nextCursor:null}});
     if(p==='/matches/waiting')return route.fulfill(state.failRead?{status:503,json:{message:'暂时无法读取'}}:{json:match});
     if(p==='/matches/waiting/reviews')return route.fulfill({json:{roundId:match.roundId,canSubmit:false,form:{dimensions:[],tags:[]},reviews:[]}});
     if(p==='/matches/waiting/accept'){
@@ -31,16 +31,45 @@ const shot=(page:Page,name:string,project:string)=>page.screenshot({path:path.re
 test('列表紧凑、筛选即生效，详情默认收起长资料',async({page},info)=>{
   await fixture(page);await page.goto('/?view=matches');await expect(page.locator('.reply-count')).toHaveText('1 条待你回应');await expect(page.locator('.match-row').first()).toContainText('等待我回应');
   const row=(await page.locator('.match-row').first().boundingBox())!;expect(row.y+row.height).toBeLessThan(page.viewportSize()!.height);await shot(page,'list',info.project.name);
-  await page.getByRole('button',{name:'已拒绝',exact:true}).click();await expect(page.getByText('暂无此状态的联系记录')).toBeVisible();await expect(page).toHaveURL(/state=REJECTED/);
+  await expect(page.locator('.match-row').first()).toContainText('待你回应意向');
+  await expect(page.getByLabel('撮合阶段')).toHaveCount(0);
+  await page.getByRole('button',{name:'已结束',exact:true}).click();await expect(page.getByText('暂无此状态的联系记录')).toBeVisible();await expect(page).toHaveURL(/state=ended/);
   await page.getByRole('button',{name:'全部',exact:true}).click();
   const first=page.locator('.match-row').first(),open=first.getByRole('button',{name:/^去回应：/});
   await first.click({position:{x:20,y:20}});
+  await expect(page.getByLabel('撮合阶段').getByRole('listitem')).toHaveCount(6);
   await expect(page.locator('.invitation-summary')).toContainText('想了解周末的水彩课');
   await page.getByRole('button',{name:'返回列表'}).click();await expect(open).toBeFocused();
   await page.keyboard.press('Enter');
   await expect(page.locator('.invitation-summary')).toContainText('想了解周末的水彩课');
   await expect(page.locator('.teacher-summary')).not.toBeVisible();await shot(page,'waiting',info.project.name);
   await page.getByText('查看发起时的老师资料',{exact:true}).click();await expect(page.locator('.teacher-summary')).toBeVisible();expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+});
+test('旧链接选中对应分组，切换和历史返回保留需求范围',async({page})=>{
+  await fixture(page);
+  const queries: string[] = [];
+  await page.route('**/api/v1/me/matches?**',async route=>{
+    const query = new URL(route.request().url()).searchParams;
+    if (query.get('requestId') === 'request') queries.push(query.get('state') || '');
+    await route.fallback();
+  });
+  const group = page.getByRole('group',{name:'筛选进度'});
+  const button = (name:string)=>group.getByRole('button',{name,exact:true});
+  for (const [legacy, label, value] of [['REJECTED','已结束','ended'],['WAITING','进行中','active']]) {
+    await page.goto('/?view=matches&forRequest=request&state='+legacy);
+    await expect(button(label)).toHaveAttribute('aria-pressed','true');
+    await expect.poll(()=>queries.at(-1)).toBe(value);
+  }
+  await expect(group.getByRole('button')).toHaveText(['全部','进行中','已完成','已结束']);
+  for (const [label,value] of [['已完成','completed'],['已结束','ended'],['全部',''],['进行中','active']]) {
+    await button(label).click();
+    await expect(button(label)).toHaveAttribute('aria-pressed','true');
+    await expect.poll(()=>queries.at(-1)).toBe(value);
+    await expect(page).toHaveURL(url=>url.searchParams.get('state')===(value||null) && url.searchParams.get('forRequest')==='request');
+  }
+  await page.goBack();
+  await expect(button('全部')).toHaveAttribute('aria-pressed','true');
+  await expect.poll(()=>queries.at(-1)).toBe('');
 });
 test('卡片中的互评按钮独立打开弹窗，关闭后焦点回到互评按钮',async({page})=>{
   const {match}=await fixture(page);

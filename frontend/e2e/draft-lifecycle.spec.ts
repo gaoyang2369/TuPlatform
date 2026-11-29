@@ -39,14 +39,18 @@ async function setup(page:Page, initial:SavedRequest[]=[]) {
 
 test("误点新建或放弃输入不创建，主动保存才创建且校验失败可修正",async({page})=>{
   const state=await setup(page);
-  await page.getByRole("button",{name:"新建需求草稿"}).click();
+  const draftHint=page.getByText("草稿自动保存，审核通过后公开。",{exact:true});
+  await expect(draftHint).toHaveCount(0);
+  await page.getByRole("button",{name:"新建需求"}).click();
+  await expect(draftHint).toBeVisible();
   await expect(page.getByText("开始填写后自动保存",{exact:true})).toBeVisible();
   await page.getByRole("button",{name:"返回我的需求",exact:true}).click();
+  await expect(draftHint).toHaveCount(0);
   await expect(page.getByRole("dialog")).toHaveCount(0);expect(state.creates).toBe(0);
-  await page.getByRole("button",{name:"新建需求草稿"}).click();await page.locator("#draft-title").fill("放弃的输入");
+  await page.getByRole("button",{name:"新建需求"}).click();await page.locator("#draft-title").fill("放弃的输入");
   await page.getByRole("button",{name:"返回我的需求",exact:true}).click();await page.getByRole("button",{name:"放弃修改并离开"}).click();
   await expect(page.getByRole("heading",{name:"放弃的输入",exact:true})).toHaveCount(0);expect(state.creates).toBe(0);
-  await page.getByRole("button",{name:"新建需求草稿"}).click();await page.locator("#draft-title").fill("待修正标题");state.rejectCreate=true;
+  await page.getByRole("button",{name:"新建需求"}).click();await page.locator("#draft-title").fill("待修正标题");state.rejectCreate=true;
   await page.getByRole("button",{name:"保存草稿",exact:true}).click();await expect(page.getByRole("alert")).toContainText("请修改标题");expect(state.items).toHaveLength(0);
   await expect(page.locator("#draft-title")).toHaveAttribute("aria-invalid","true");
   await page.getByRole("button",{name:/标题需要修改.*返回填写/}).click();await expect(page.locator("#draft-title")).toBeFocused();
@@ -57,7 +61,7 @@ test("误点新建或放弃输入不创建，主动保存才创建且校验失�
 
 test("首次保存响应丢失后重试使用同一份草稿并保留后续修改",async({page})=>{
   const state=await setup(page);state.loseCreate=true;
-  await page.getByRole("button",{name:"新建需求草稿"}).click();await page.locator("#draft-title").fill("首次保存内容");
+  await page.getByRole("button",{name:"新建需求"}).click();await page.locator("#draft-title").fill("首次保存内容");
   await page.getByRole("button",{name:"保存草稿",exact:true}).click();await expect(page.getByRole("alert")).toContainText("暂时无法连接");
   await page.locator("#draft-title").fill("重试时的最新修改");await page.getByRole("button",{name:"保存草稿",exact:true}).click();await expect(page.getByText("当前为已保存内容",{exact:true})).toBeVisible();
   expect(state.creates).toBe(2);expect(state.keys[0]).toBe(state.keys[1]);expect(state.patches).toBe(1);expect(state.items).toHaveLength(1);expect(state.items[0].fields.title).toBe("重试时的最新修改");
@@ -92,7 +96,7 @@ test("需求列表从加载、读取错误恢复到空态，表单操作栏在�
   await expect(page.getByRole("alert")).toContainText("需求暂时不可用");
   await page.getByRole("button", {name: "重新读取", exact: true}).click();
   await expect(page.getByText(/暂时没有已保存的需求/)).toBeVisible();
-  await page.getByRole("button", {name: "新建需求草稿"}).click();
+  await page.getByRole("button", {name: "新建需求"}).click();
   const save = page.getByRole("button", {name: "保存并下一步"});
   await expect(save).toBeInViewport({ratio: 1});
   await page.locator("#draft-goal").focus();
@@ -108,7 +112,7 @@ test("自动保存串行处理首次响应期间的编辑，手动保存复用�
     await held;
     await route.fallback();
   },{times:1});
-  await page.getByRole("button",{name:"新建需求草稿"}).click();
+  await page.getByRole("button",{name:"新建需求"}).click();
   const title=page.locator("#draft-title");
   await title.fill("首次自动保存");
   await expect(page.getByText("正在自动保存…")).toBeVisible();

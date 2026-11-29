@@ -130,7 +130,7 @@
 
 | 方法与路径 | 请求 → 返回 | 权限、条件及主要错误 |
 | --- | --- | --- |
-| `GET /me/matches` | `cursor?,state?,requestId?` → `Match`摘要列表 | 当前关系参与方本人；需求方按本人需求筛选，老师只看本人的投递/邀请 |
+| `GET /me/matches` | `cursor?,state?,requestId?` → `Match`摘要列表。`state` 支持原有精确状态、`active`（待回应、已互选、合作中）、`ended`（暂未合作、已拒绝、已撤回）。省略或留空返回全部，分组在分页前生效 | 当前关系参与方本人；需求方按本人需求筛选，老师只看本人的投递/邀请 |
 | `GET /matches/{id}` | 无 → `Match` | 仅当前关系双方；到期或老师停止公开仍可读本次必要快照，无关人404 |
 | `POST /matches` | `{requestId,expectedSubmissionId,kind:APPLICATION或INVITATION,tutorUserId?,expectedTeacherProfileVersion}` → `{match:Match,outcome:CREATED或EXISTING}` | APPLICATION仅老师本人，不接受代投老师ID；INVITATION仅该需求本人且必须指定老师；新增/重发要求需求有效公开、老师资料公开；已有进行中关系返回EXISTING，不改为互选；409内容版本变化，422需求到期/资料未公开/同版被拒绝不可重发 |
 | `POST /matches/{id}/accept` | `{roundId,expectedVersion}` → `Match` | 仅待回应方；当前轮次仍WAITING；到期/停止公开不阻断已有回应；接受后MUTUAL，不产生授权；409已撤回/已回应/旧轮次 |

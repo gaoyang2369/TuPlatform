@@ -19,6 +19,26 @@ export function matchLabel(match:Match) {
     match.state==="MUTUAL"?"已互选":match.state==="REJECTED"?"已拒绝":"已撤回";
 }
 
+export function matchFilterGroup(state: string | null) {
+  switch (state) {
+    case "WAITING": case "MUTUAL": case "in_cooperation": return "active";
+    case "closed_no_deal": case "REJECTED": case "WITHDRAWN": return "ended";
+    default: return state ?? "";
+  }
+}
+
+export function matchSummary(match: Match) {
+  switch (match.state) {
+    case "WAITING": return match.waitingForMe ? "待你回应意向" : "意向已送达，等待对方回应";
+    case "MUTUAL": return match.contactsExchanged ? "已交换联系方式，可沟通试课" : "双方同意后可交换联系方式";
+    case "in_cooperation": return match.completionRequestedBy ? "等待确认阶段完结" : "试课与合作进行中";
+    case "completed": return match.reviewEligible ? "本阶段已完成，可查看互评进度" : "本阶段已完成，互评期已结束";
+    case "closed_no_deal": return "本轮沟通结束，未进入合作";
+    case "REJECTED": return "本轮意向已被婉拒";
+    case "WITHDRAWN": return "发起方已收回本轮意向";
+  }
+}
+
 export const progressActions = {
   "request-cooperation": { label: "已约试课 / 开始合作", description: "请在约好试课或开始合作后发起。对方会收到确认提醒。" },
   "confirm-cooperation": { label: "确认对方发起的合作", description: "确认后，双方的撮合进度将更新为合作中。" },
