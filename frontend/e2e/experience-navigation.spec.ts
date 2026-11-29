@@ -80,11 +80,11 @@ test('快速更换筛选后，慢响应不能覆盖最新选择',async({page})=>
   await card.click({position:{x:20,y:20}});
   await expect(page.getByRole('dialog',{name:'老师资料'})).toHaveCount(0);
   await expect(page).not.toHaveURL(/teacher=/);
-  await page.getByRole('button',{name:'全部类别',exact:true}).click();
+  await page.getByRole('button',{name:'全部',exact:true}).click();
   await expect(page.getByRole('button',{name:'查看老师'})).toBeEnabled();
   const response=page.waitForResponse(res=>res.url().includes('categoryCode=DRAWING'));
   release();await response;
-  await expect(page.getByRole('button',{name:'全部类别',exact:true})).toHaveAttribute('aria-pressed','true');
+  await expect(page.getByRole('button',{name:'全部',exact:true})).toHaveAttribute('aria-pressed','true');
   await expect(page.locator('.teacher-card')).toHaveCount(1);
   await expect(page).not.toHaveURL(/category=/);
 });

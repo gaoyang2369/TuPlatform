@@ -4,7 +4,7 @@ import PolicyConsent from "./PolicyConsent.vue";
 import { computed, defineAsyncComponent, nextTick, onBeforeUnmount, onMounted, reactive, ref } from "vue";
 import { api, ApiFailure } from "./account-api.ts";
 import { motion, useReducedMotion } from "motion-v";
-import { BookOpen, ChevronDown, Compass, ClipboardList, MessagesSquare, ShieldCheck, GraduationCap, Mail, Users, Search } from "@lucide/vue";
+import { BookOpen, ChevronDown, Ellipsis, Compass, ClipboardList, MessagesSquare, ShieldCheck, GraduationCap, Mail, Users, Search } from "@lucide/vue";
 import { Popover, PopoverTrigger, PopoverContent } from "@/components/ui/popover";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -66,6 +66,19 @@ const mailAccepted = ref(false);
 const token = ref("");
 const requiresRegistrationPassword = ref(true);
 const validLink = ref(false);
+type ProfileSection = "basic" | "resume" | "verifications";
+const profileSection = ref<ProfileSection>("basic");
+const profileMore = ref(false);
+const moreButton = ref<InstanceType<typeof Button>>();
+function confirmStopPublic() {
+  profileMore.value = false;
+  moreButton.value?.$el.focus({ preventScroll: true });
+  stopConfirm.value = true;
+}
+const teacherSections = [
+  { key: "basic", label: "基本资料" }, { key: "resume", label: "案例与简历" }, { key: "verifications", label: "学籍认证" },
+] as const;
+const profileSections = computed(() => isTutor.value ? teacherSections : teacherSections.slice(0, 1));
 const preview = ref(false);
 const livePreview = ref(false);
 const previewButton = ref<HTMLButtonElement>();
@@ -131,6 +144,9 @@ function applyLocation() {
   } else if (target !== readScreen()) routeTo(target, { returnTo: returnTarget.value }, true);
   matchId.value = target === "matches" ? query.get("match") || undefined : undefined;
   matchRequestId.value = target === "matches" ? query.get("forRequest") || undefined : undefined;
+  const section = query.get("section");
+  profileSection.value = target === "profile" && isTutor.value && (section === "resume" || section === "verifications") ? section : "basic";
+  profileMore.value = false;
   if (target !== "profile") livePreview.value = false;
   screen.value = target; routeRevision.value++;
   void nextTick(restoreScroll);
@@ -198,6 +214,11 @@ async function run(action: () => Promise<void>) {
       if (e.code === "VERSION_CONFLICT" || e.code === "IDENTITY_ALREADY_SELECTED") conflict.value = true;
     }
   } finally { busy.value = false; }
+  const firstField = Object.keys(fieldErrors.value)[0];
+  if (firstField && screen.value === "profile") {
+    preview.value = false;
+    await focusProfileField(firstField);
+  }
 }
 function go(target: Screen) { if (busy.value) return; resetMessages(); clearPasswords(); credentials.adultConfirmed = false; credentials.policiesAccepted = false; navigate(target, { returnTo: returnTarget.value }); }
 function updateAvatar(id: string, url: string | null) {
@@ -288,10 +309,13 @@ async function chooseIdentity() { await run(async () => {
 async function save() { await run(async () => {
   if (!profile.value) throw new Error("请先读取本人资料。");
   if (conflict.value) throw new Error("请先读取并核对最新资料，避免覆盖其他页面的修改。");
-  const rangeError = moneyError(form.priceMin, form.priceMax);
-  if (isTutor.value && rangeError) throw new Error(rangeError);
-  if (isTutor.value && !teacherValues.value.teachGrades.length) throw new Error("请填写至少一个可授年级。");
-  if (isTutor.value && !teacherValues.value.teachSubjects.length) throw new Error("请填写至少一个教授科目。");
+  if (isTutor.value) {
+    const rangeError = moneyError(form.priceMin, form.priceMax);
+    if (rangeError) fieldErrors.value[form.priceMin ? "priceMax" : "priceMin"] = rangeError;
+    if (!teacherValues.value.teachGrades.length) fieldErrors.value.teachGrades = "请填写至少一个可授年级。";
+    if (!teacherValues.value.teachSubjects.length) fieldErrors.value.teachSubjects = "请填写至少一个教授科目。";
+    if (Object.keys(fieldErrors.value).length) throw new Error("请核对以下字段。");
+  }
   const body = isTutor.value ? { expectedVersion: profile.value.version, ...teacherValues.value } : { expectedVersion: profile.value.version, displayName: form.displayName };
   const result = await api.request<Profile>(isTutor.value ? "/me/teacher-profile" : "/me/profile", isTutor.value ? "PUT" : "PATCH", body);
   loadForm(result); notice.value = result.teacher?.public ? "资料已保存并更新公开展示。" : "资料已保存。";
@@ -368,6 +392,33 @@ function onAccountMenuClose(event: Event) {
 }
 function showRequests() {
   if(screen.value!=="requests")leaveCurrent(()=>{resetMessages();navigate("requests");});
+}
+function selectProfileSection(section: ProfileSection) {
+  if (screen.value !== "profile") {
+    leaveCurrent(() => run(async () => {
+      await loadAccount();
+      navigate("profile", { section: section === "basic" ? undefined : section });
+    }));
+    return;
+  }
+  profileSection.value = section;
+  updateQuery({ view: "profile", section: section === "basic" ? undefined : section }, true);
+}
+async function focusProfileField(field: string, event?: MouseEvent) {
+  if (screen.value !== "profile") return;
+  event?.preventDefault();
+  const section = ["casesJson", "teachingStyleTags", "file"].includes(field) ? "resume" : "basic";
+  selectProfileSection(section);
+  await nextTick();
+  const group = document.getElementById("field-" + field);
+  if (!group) return;
+  const control = group.matches("input, textarea") ? group :
+    group.querySelector<HTMLElement>("input:invalid, textarea:invalid") ??
+    group.querySelector<HTMLElement>("input:not(:disabled), textarea:not(:disabled)");
+  const target = control ?? group;
+  if (!control) group.tabIndex = -1;
+  target.focus({ preventScroll: true });
+  target.scrollIntoView({ block: "center" });
 }
 function showProfile() {
   leaveCurrent(()=>run(async()=>{await loadAccount();navigate("profile");}));
@@ -486,7 +537,7 @@ onBeforeUnmount(() => { pendingRead++;clearInterval(pendingTimer);stopHistory?.(
     <main class="mx-auto w-full min-w-0 max-w-7xl flex-1 px-4 py-5 sm:px-6 sm:py-10 lg:px-8" :class="authScreen && 'flex flex-col justify-center'" :aria-busy="busy || booting">
       <div v-if="booting" role="status" class="space-y-4 py-8"><span class="sr-only">正在读取账号状态…</span><Skeleton class="h-8 w-44"/><Skeleton class="h-28 w-full rounded-2xl"/></div>
       <template v-else>
-        <FeedbackToast v-if="error" :key="'error-' + messageSequence" :message="error" kind="error" :field-errors="fieldErrors" />
+        <FeedbackToast v-if="error" :key="'error-' + messageSequence" :message="error" kind="error" :field-errors="fieldErrors" @field="focusProfileField" />
         <FeedbackToast v-else-if="notice" :key="'notice-' + messageSequence" :message="notice" kind="success" />
         <p v-if="me?.operatorGranted && !me.email" class="mb-4 rounded-xl bg-slate-100 p-4 text-sm text-secondary-foreground">运营账号未绑定邮箱，忘记密码请通过维护操作重置。</p>
         <div v-if="returnTarget && ['profile','contacts','requests'].includes(screen)" class="mb-5 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-border bg-card p-4 text-sm"><span>处理完成后，可以继续查看刚才的对象。</span><Button variant="secondary" class="h-11 rounded-xl" :disabled="busy" @click="continueBrowsing">返回刚才的页面</Button></div>
@@ -579,49 +630,76 @@ onBeforeUnmount(() => { pendingRead++;clearInterval(pendingTimer);stopHistory?.(
         <MatchProgress v-else-if="screen==='matches'&&me?.businessIdentity" :key="routeRevision" :me="me" :initial-id="matchId" :request-id="matchRequestId" @changed="refreshPendingReplies" @expired="draftSessionExpired" @profile="prepareProfile" @requests="prepareRequests" @contacts="showContacts" @browse="me?.businessIdentity==='TUTOR'?showPublic():showTeachers()" />
         <AdminConsole v-else-if="screen==='review' && me?.operatorGranted" ref="reviewRef" :account-id="me.id" @expired="openAdmin" />
         <section v-else-if="['profile','contacts'].includes(screen)" class="mx-auto max-w-4xl">
-          <nav class="mb-6 inline-flex gap-1 rounded-full border border-border bg-card p-1 [&>button]:rounded-full [&>button]:px-4 [&>button]:py-2 [&>button]:text-sm [&>button[aria-current=page]]:bg-blue-50 [&>button[aria-current=page]]:text-primary" aria-label="个人资料栏目"><button :aria-current="screen==='profile'?'page':undefined" :disabled="busy" @click="showProfile">基本资料</button><button :aria-current="screen==='contacts'?'page':undefined" :disabled="busy" @click="showContacts">私密联系方式</button></nav>
+          <nav class="profile-sections mb-4 flex w-fit max-w-full flex-wrap rounded-2xl border border-border bg-card p-1" aria-label="个人资料栏目">
+            <button v-for="tab in profileSections" :key="tab.key" type="button" :aria-current="screen==='profile' && profileSection===tab.key ? 'page' : undefined" :disabled="busy" @click="selectProfileSection(tab.key)">{{ tab.label }}</button>
+            <button type="button" :aria-current="screen==='contacts' ? 'page' : undefined" :disabled="busy" @click="showContacts">私密联系方式</button>
+          </nav>
           <PrivateContacts v-if="screen==='contacts'&&me?.businessIdentity" ref="contactsRef" :key="me.id" @expired="draftSessionExpired" />
           <template v-else>
-          <div class="mb-5 flex flex-wrap items-center justify-between gap-3 [&_h1]:text-3xl [&_h1]:font-bold [&_p]:mt-2 [&_p]:text-secondary-foreground"><div><h1>{{ isTutor ? '让合适的人认识你' : '本人基本资料' }}</h1><p>{{ isTutor ? (isPublic ? '修改并保存后，需求方即可看到最新资料。' : '完善教学资料后，可以预览并决定是否公开。') : '填写展示名，就可以邀请老师或发布需求。' }}</p></div><div class="flex flex-wrap items-center gap-3"><button v-if="isTutor && profile" ref="previewButton" type="button" :disabled="busy" class="min-h-11 rounded-xl border border-blue-200 bg-blue-50 px-4 text-sm font-semibold text-primary" @click="livePreview=true">预览家长看到的样子</button><Badge v-if="isTutor" variant="secondary" :class="isPublic && 'bg-emerald-50 text-emerald-800'">{{ isPublic ? '资料已公开' : '仅本人可见' }}</Badge></div></div>
-          <div v-if="isTutor && profile && me" class="mb-5 flex flex-wrap items-center gap-2">
-            <TeacherShareButton :teacher-id="me.id" :disabled="!isPublic"/>
-            <span v-if="!isPublic" class="text-sm text-muted-foreground">公开资料后即可生成名片。</span>
-          </div>
+          <header class="mb-4 flex flex-wrap items-center justify-between gap-x-1 gap-y-2">
+            <div class="flex items-center gap-1.5"><h1 class="text-xl font-bold sm:text-2xl">{{ isTutor ? '我的资料' : '本人基本资料' }}</h1>
+              <Badge v-if="isTutor && profile" variant="secondary" :class="isPublic && 'bg-blue-50 text-primary'">{{ isPublic ? '已公开' : '未公开' }}</Badge>
+            </div>
+            <div v-if="isTutor && profile && me" class="flex items-center gap-1 sm:gap-1.5">
+              <button ref="previewButton" type="button" aria-label="预览家长看到的样子" :disabled="busy" class="min-h-11 min-w-11 rounded-xl bg-blue-50 px-2 sm:px-3 text-sm font-semibold text-primary" @click="livePreview=true">预览</button>
+              <TeacherShareButton :teacher-id="me.id" :disabled="!isPublic"/>
+              <Popover v-if="isPublic" v-model:open="profileMore">
+                <PopoverTrigger as-child><Button ref="moreButton" variant="ghost" size="icon" aria-label="更多资料操作" class="size-11" :disabled="busy"><Ellipsis/></Button></PopoverTrigger>
+                <PopoverContent align="end" class="w-36 p-1" @close-auto-focus="stopConfirm && $event.preventDefault()"><Button variant="ghost" class="min-h-11 w-full text-red-700" @click="confirmStopPublic">停止公开</Button></PopoverContent>
+              </Popover>
+            </div>
+          </header>
           <Skeleton v-if="!profile && busy" class="h-64 w-full rounded-2xl"/>
           <div v-else-if="!profile" class="space-y-4 rounded-2xl border border-border bg-card p-6"><p>本人资料尚未成功读取。</p><Button class="h-11 rounded-xl" :disabled="busy" @click="run(loadAccount)">重新读取</Button></div>
           <template v-else>
             <div v-if="conflict || latest" class="mb-4 space-y-3 rounded-xl bg-orange-50 p-4 text-sm text-orange-900"><p>请核对最新资料后再保存，当前输入仍保留。</p><Button variant="secondary" class="h-11 rounded-xl" :disabled="busy" @click="readLatest">读取最新保存内容</Button><div v-if="latest" class="space-y-2 [&_pre]:whitespace-pre-wrap"><p>最新保存：{{ latest.displayName || '未填展示名' }} · 版本 {{ latest.version }}</p><p v-if="latest.teacher">{{ latest.teacher.introduction || '未填介绍' }}</p><details><summary>查看最新完整内容</summary><pre>{{ JSON.stringify(latest, null, 2) }}</pre></details><Button variant="secondary" class="h-11 rounded-xl" :disabled="busy" @click="useLatest">载入最新内容，放弃当前输入</Button><Button variant="secondary" class="h-11 rounded-xl" :disabled="busy" @click="retainInput">已核对，保留输入继续编辑</Button></div></div>
-            <h2 v-if="isTutor" class="mb-3 text-xl font-bold">基本信息与头像</h2>
-            <AvatarUploader v-if="me" :key="me.id" :url="me.avatar_url" :name="accountName" :account-id="me.id" :teacher="isTutor" :disabled="busy"
-              class="mb-4" @uploading="busy = $event" @uploaded="updateAvatar" @expired="draftSessionExpired"/>
-            <form class="account-fields" @submit.prevent="save"><fieldset class="min-w-0 space-y-5" :disabled="busy"><legend class="sr-only">本人资料</legend>
-              <section class="resume-section"><label for="field-displayName">展示名 <span class="ml-2 text-xs font-normal text-muted-foreground">{{ isTutor && !isPublic ? '公开前必填' : '必填' }}</span><input id="field-displayName" v-model="form.displayName" autocomplete="nickname" :required="!isTutor || isPublic" :aria-invalid="!!fieldErrors.displayName"><small>{{ codePointLength(form.displayName) }}/30个字符；账号名不会自动作为展示名。</small></label></section>
-              <template v-if="isTutor">
-                <TeacherResumeFields v-model="form.resume"/>
-                <section class="resume-section"><h2>教学背景与服务说明</h2>
-                <fieldset id="field-categoryCodes" class="space-y-2"><legend>服务类别 <span class="ml-2 text-xs font-normal text-muted-foreground">公开前必填 · 可多选</span></legend><p v-if="!options.categoryCodes.length" class="rounded-xl bg-orange-50 p-3 text-sm text-orange-900">当前没有开放的服务类别，可先保存其他资料，暂不能公开。</p><label v-for="code in options.categoryCodes" :key="code" class="mr-2 mb-2 inline-flex cursor-pointer items-center gap-2 rounded-full border border-border px-3 py-2 text-sm has-checked:border-blue-200 has-checked:bg-blue-50"><input v-model="form.categoryCodes" type="checkbox" :value="code">{{ categoryNames[code] ?? code }}</label></fieldset>
-                <label for="field-introduction">个人介绍 <span class="ml-2 text-xs font-normal text-muted-foreground">公开前必填</span><textarea id="field-introduction" v-model="form.introduction" rows="6" :required="isPublic" :aria-invalid="!!fieldErrors.introduction" placeholder="方向：小学三至六年级数学，或成人水彩入门。再介绍你的教学方式、教育和经验。"></textarea><small>{{ codePointLength(form.introduction) }}/1000个字符；可分段填写教学背景、教学方式和服务说明。勿填手机号、微信、邮箱或精确住址。</small></label>
+            <KeepAlive>
+              <TeacherVerifications v-if="isTutor && me && profileSection==='verifications'" :key="me.id" @expired="draftSessionExpired" @updated="updateVerificationFlags"/>
+            </KeepAlive>
+            <form v-if="profileSection!=='verifications'" class="account-fields" :novalidate="isTutor" @submit.prevent="save">
+              <fieldset class="min-w-0 space-y-4" :disabled="busy"><legend class="sr-only">本人资料</legend>
+              <template v-if="profileSection==='basic'">
+                <section :class="isTutor ? 'resume-section' : 'space-y-4'">
+                  <h2 v-if="isTutor">基本信息</h2>
+                  <div :class="isTutor ? 'grid grid-cols-[4rem_minmax(0,1fr)] items-center gap-4 sm:grid-cols-2' : 'space-y-4'">
+                    <AvatarUploader v-if="me" :key="me.id" :url="me.avatar_url" :name="accountName" :account-id="me.id" :teacher="isTutor" :embedded="isTutor" :disabled="busy"
+                      @uploading="busy = $event" @uploaded="updateAvatar" @expired="draftSessionExpired"/>
+                    <label for="field-displayName" :class="!isTutor && 'resume-section'">展示名 <span class="ml-2 text-xs font-normal text-muted-foreground">{{ isTutor && !isPublic ? '公开前必填' : '必填' }}</span>
+                      <input id="field-displayName" v-model="form.displayName" autocomplete="nickname" :required="!isTutor || isPublic" :aria-invalid="!!fieldErrors.displayName"><small>{{ codePointLength(form.displayName) }}/30</small>
+                    </label>
+                  </div>
+                  <TeacherResumeFields v-if="isTutor" v-model="form.resume" section="education"/>
                 </section>
-                <section class="resume-section"><h2>试课政策与服务安排</h2>
+                <section v-if="isTutor" class="resume-section"><h2>授课方向与个人介绍</h2>
+                <fieldset id="field-categoryCodes" class="space-y-2"><legend>服务类别 <span class="ml-2 text-xs font-normal text-muted-foreground">公开前必填 · 可多选</span></legend><p v-if="!options.categoryCodes.length" class="rounded-xl bg-orange-50 p-3 text-sm text-orange-900">当前没有开放的服务类别，可先保存其他资料，暂不能公开。</p><label v-for="code in options.categoryCodes" :key="code" class="choice mr-2 mb-2"><input v-model="form.categoryCodes" type="checkbox" :value="code">{{ categoryNames[code] ?? code }}</label></fieldset>
+                <TeacherResumeFields v-model="form.resume" section="subjects"/>
+                <label for="field-introduction">个人介绍 <span class="ml-2 text-xs font-normal text-muted-foreground">公开前必填</span><textarea id="field-introduction" v-model="form.introduction" rows="4" :required="isPublic" :aria-invalid="!!fieldErrors.introduction" placeholder="介绍教学方向、经验与方法，请勿填写联系方式或精确住址。"></textarea><small>{{ codePointLength(form.introduction) }}/1000</small></label>
+                </section>
+                <section v-if="isTutor" class="resume-section"><h2>服务安排与报价</h2>
                 <fieldset id="field-trialPolicy"><legend>首次试课政策</legend><div class="flex flex-wrap gap-2"><label v-for="policy in trialPolicies" :key="policy" class="choice"><input v-model="form.resume.trialPolicy" type="radio" :value="policy">{{ policy }}</label></div></fieldset>
-                <fieldset id="field-serviceModes" class="space-y-2"><legend>服务方式 <span class="ml-2 text-xs font-normal text-muted-foreground">公开前必填 · 可多选</span></legend><label v-for="code in options.serviceModes" :key="code" class="mr-2 mb-2 inline-flex cursor-pointer items-center gap-2 rounded-full border border-border px-3 py-2 text-sm has-checked:border-blue-200 has-checked:bg-blue-50"><input v-model="form.serviceModes" type="checkbox" :value="code">{{ modeNames[code] ?? code }}</label></fieldset>
-                <fieldset id="field-areaCodes" class="space-y-2"><legend>服务区域 <span class="ml-2 text-xs font-normal text-muted-foreground">提供线下服务时必填 · 可多选</span></legend><p class="text-sm leading-6 text-secondary-foreground">深圳市坪山区，仅线上服务可不填；不收精确住址。</p><label v-for="code in options.areaCodes" :key="code" class="mr-2 mb-2 inline-flex cursor-pointer items-center gap-2 rounded-full border border-border px-3 py-2 text-sm has-checked:border-blue-200 has-checked:bg-blue-50"><input v-model="form.areaCodes" type="checkbox" :value="code">{{ areaNames[code] ?? code }}街道</label></fieldset>
+                <fieldset id="field-serviceModes" class="space-y-2"><legend>服务方式 <span class="ml-2 text-xs font-normal text-muted-foreground">公开前必填 · 可多选</span></legend><label v-for="code in options.serviceModes" :key="code" class="choice mr-2 mb-2"><input v-model="form.serviceModes" type="checkbox" :value="code">{{ modeNames[code] ?? code }}</label></fieldset>
+                <fieldset id="field-areaCodes" class="space-y-2"><legend>服务区域 <span class="ml-2 text-xs font-normal text-muted-foreground">提供线下服务时必填 · 可多选</span></legend><label v-for="code in options.areaCodes" :key="code" class="choice mr-2 mb-2"><input v-model="form.areaCodes" type="checkbox" :value="code">{{ areaNames[code] ?? code }}街道</label></fieldset>
 
-                <fieldset class="space-y-2"><legend>报价区间 <span class="ml-2 text-xs font-normal text-muted-foreground">选填 · 元/小时</span></legend><div class="grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-3"><label for="field-priceMin">下限<input id="field-priceMin" v-model="form.priceMin" type="text" inputmode="decimal" placeholder="例如 100"></label><span>至</span><label for="field-priceMax">上限<input id="field-priceMax" v-model="form.priceMax" type="text" inputmode="decimal" placeholder="例如 200"></label></div><p class="text-sm leading-6 text-secondary-foreground">两端均不填显示“面议”；填写时须同时填写，最多两位小数。</p></fieldset>
-                <label for="field-availabilityText">可服务时间 <span class="ml-2 text-xs font-normal text-muted-foreground">选填</span><textarea id="field-availabilityText" v-model="form.availabilityText" rows="3" placeholder="例如：周末白天可协商"></textarea><small>{{ codePointLength(form.availabilityText) }}/300个字符；不填显示“时间可协商”。</small></label>
-                <p class="mb-4 rounded-xl bg-slate-100 p-4 text-sm text-secondary-foreground">手机号、微信和邮箱不会随资料公开。发送或接受意向时同意交换，互选后仅向对方展示。</p></section>
+                <fieldset class="space-y-2"><legend>报价区间 <span class="ml-2 text-xs font-normal text-muted-foreground">选填 · 元/小时</span></legend><div class="grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-3"><label for="field-priceMin">下限<input id="field-priceMin" v-model="form.priceMin" type="text" inputmode="decimal" placeholder="例如 100"></label><span>至</span><label for="field-priceMax">上限<input id="field-priceMax" v-model="form.priceMax" type="text" inputmode="decimal" placeholder="例如 200"></label></div><p class="text-sm leading-6 text-secondary-foreground">留空为面议。填写时需含上下限，最多两位小数。</p></fieldset>
+                <label for="field-availabilityText">可服务时间 <span class="ml-2 text-xs font-normal text-muted-foreground">选填</span><textarea id="field-availabilityText" v-model="form.availabilityText" rows="3" placeholder="例如 周末白天（请勿填写联系方式或精确住址）"></textarea><small>{{ codePointLength(form.availabilityText) }}/300</small></label>
+                </section>
+              </template>
+              <template v-else-if="isTutor && profileSection==='resume'">
+                <TeacherResumeFields v-model="form.resume" section="cases"/>
                 <section id="field-file" class="resume-section"><h2>PDF 简历附件 <small>选填</small></h2>
                   <p class="text-sm text-secondary-foreground">上传或删除后立即生效。资料公开时，需求方可下载附件。请先移除联系方式与学生身份信息。</p>
-                  <p v-if="profile.teacher?.resumePdfUrl" class="flex flex-wrap items-center gap-3"><a :href="profile.teacher.resumePdfUrl" target="_blank" rel="noopener" class="break-all text-primary underline">{{ profile.teacher.resumePdfName }}</a>
-                    <Button type="button" variant="ghost" :disabled="conflict" @click="changeResume()">删除附件</Button></p>
+                  <p v-if="profile.teacher?.resumePdfUrl" class="flex flex-wrap items-center gap-3"><a :href="profile.teacher.resumePdfUrl" target="_blank" rel="noopener" class="inline-flex min-h-11 items-center break-all text-primary underline">{{ profile.teacher.resumePdfName }}</a>
+                    <Button type="button" variant="ghost" class="min-h-11" :disabled="conflict" @click="changeResume()">删除附件</Button></p>
                   <label>{{ profile.teacher?.resumePdfUrl ? '替换' : '选择' }} PDF（最大 5 MB）<input type="file" accept=".pdf,application/pdf" :disabled="conflict" @change="selectResume"></label>
                 </section>
               </template>
-              <div class="flex flex-wrap items-center gap-2"><Button type="submit" class="h-11 rounded-xl" :disabled="conflict">{{ busy ? '正在处理…' : isPublic ? '保存并更新公开资料' : '保存资料' }}</Button><Button v-if="isTutor && !isPublic" type="button" variant="secondary" class="h-11 rounded-xl" :disabled="dirty || conflict" @click="preview = true">预览并公开</Button><Button v-if="isTutor && isPublic" type="button" variant="ghost" class="h-11 rounded-xl text-red-700" @click="stopConfirm = true">停止公开</Button><span class="text-sm text-muted-foreground">{{ dirty ? '有尚未保存的修改' : '当前为已保存内容' }}</span></div>
-              <ul v-if="Object.keys(fieldErrors).length" aria-label="填写错误" class="space-y-1 rounded-xl bg-red-50 p-4 text-sm text-red-800"><li v-for="(message, field) in fieldErrors" :key="field"><a :href="'#field-' + field" class="underline">{{ message }}</a></li></ul>
-              <p v-if="isPublic" class="text-sm leading-6 text-secondary-foreground">保存成功即更新对外展示，历史意向资料不随之覆盖。</p>
+              <div class="flex flex-wrap items-center gap-2">
+                <Button type="submit" class="h-11 rounded-xl" :disabled="conflict">{{ busy ? '正在处理…' : isPublic ? '保存更改' : '保存资料' }}</Button>
+                <Button v-if="isTutor && !isPublic" type="button" variant="secondary" class="h-11 rounded-xl" :disabled="dirty || conflict" @click="preview = true">预览并公开</Button>
+                <span v-if="dirty" class="inline-flex items-center gap-2 text-sm text-muted-foreground"><i aria-hidden="true" class="size-2 rounded-full bg-primary"/>有未保存的修改</span>
+              </div>
+              <ul v-if="Object.keys(fieldErrors).length" aria-label="填写错误" class="space-y-1 rounded-xl bg-red-50 p-4 text-sm text-red-800"><li v-for="(message, field) in fieldErrors" :key="field"><a :href="'#field-' + field" class="inline-flex min-h-11 items-center underline" @click.prevent="focusProfileField(field)">{{ message }}</a></li></ul>
             </fieldset></form>
-            <TeacherVerifications v-if="isTutor && me" :key="me.id" @expired="draftSessionExpired" @updated="updateVerificationFlags"/>
           </template>
           </template>
         </section>
@@ -651,12 +729,14 @@ onBeforeUnmount(() => { pendingRead++;clearInterval(pendingTimer);stopHistory?.(
 
 <style scoped>
 @reference "./styles/theme.css";
+.profile-sections button { @apply min-h-11 rounded-xl px-2 text-sm font-medium sm:px-4; }
+.profile-sections button[aria-current="page"] { @apply bg-blue-50 text-primary; }
 .account-fields :deep(.resume-section) { @apply space-y-5 rounded-2xl border border-border bg-card p-5 shadow-sm sm:p-6; }
 .account-fields :deep(.resume-section h2) { @apply text-xl font-bold; }
-.account-fields :deep(.choice) { @apply inline-flex cursor-pointer items-center gap-2 rounded-full border border-border px-3 py-2 text-sm has-checked:border-blue-200 has-checked:bg-blue-50; }
+.account-fields :deep(.choice) { @apply inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-full border border-border px-3 py-2 text-sm has-checked:border-blue-200 has-checked:bg-blue-50; }
 .account-fields h1 { @apply text-2xl font-bold tracking-tight; }
-.account-fields :deep(label:has(input:not([type=checkbox],[type=radio]))), .account-fields :deep(label:has(textarea)) { @apply block text-sm font-semibold; }
-.account-fields :deep(input:not([type=checkbox],[type=radio])), .account-fields :deep(textarea) { @apply field-control mt-2; }
+.account-fields :deep(label:has(input:not([hidden],[type=range],[type=checkbox],[type=radio]))), .account-fields :deep(label:has(textarea)) { @apply block text-sm font-semibold; }
+.account-fields :deep(input:not([hidden],[type=range],[type=checkbox],[type=radio])), .account-fields :deep(textarea) { @apply field-control mt-2; }
 .account-fields :deep(small) { @apply text-xs leading-5 font-normal text-muted-foreground; }
 .account-fields input + small, .account-fields textarea + small { @apply mt-1 block; }
 .account-fields legend { @apply mb-2 text-sm font-semibold; }

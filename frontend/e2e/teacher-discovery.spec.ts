@@ -7,6 +7,7 @@ test("老师卡片展示教学方向，十位分页、失败重试及详情返�
     id:`teacher-${i}`,profileVersion:1,displayName:`合成老师 ${String(i+1).padStart(2,"0")}`,
     categoryCodes:[i<13?"EXTRACURRICULAR_STUDY":"DANCE"],serviceModes:["ONLINE"],areaCodes:[i%2?"PS_KENGZI":"PS_PINGSHAN"],
     introduction:i===1?"面向小学三至六年级，擅长数学思维和应用题，重视理解与表达。":i<13?"背景：合成教学经历。\n方向：初中数学与物理\n年级范围：初一至初三\n科目：数学、物理\n教学方式：通过例题讲解与复盘练习。":"方向：成人现代舞入门与节奏训练。\n教学方式：分解动作，循序练习。",
+    yearsExp:"合成教学经历",
     priceMin:i===2?null:"100.00",priceMax:i===2?null:"150.00",availabilityText:"周末可协商"
   }));
   const queries:URLSearchParams[]=[],detailCalls:string[]=[];let failNext=false;
@@ -32,7 +33,9 @@ test("老师卡片展示教学方向，十位分页、失败重试及详情返�
   await expect(page.getByRole("button",{name:"加载更多老师"})).toHaveCount(0);expect(detailCalls).toHaveLength(0);
   const intro = cards.first().locator(".teacher-introduction");
   await expect(intro.getByText("初中数学与物理", { exact: true })).toBeVisible();
-  await expect(intro.getByText("初一至初三 · 数学 / 物理", { exact: true })).toBeVisible();
+  await expect(intro.getByText("初一至初三", { exact: true })).toBeVisible();
+  await expect(intro).toHaveText("初中数学与物理初一至初三");
+  await expect(cards.first()).toContainText("课外学习 · 坪山街道 · 线上");
   await expect(cards.first()).not.toContainText("合成教学经历");
   await expect(cards.nth(1)).toContainText("小学三至六年级");await expect(cards.nth(2)).toContainText("面议");
   const width = page.viewportSize()!.width;
@@ -74,6 +77,8 @@ test("老师卡片展示教学方向，十位分页、失败重试及详情返�
     dismiss!.getBoundingClientRect().left - action!.getBoundingClientRect().right)).toBeGreaterThanOrEqual(4);
   await expect(drawer.getByRole("heading",{name:"教学背景"})).toBeVisible();
   await expect(drawer.getByRole("heading",{name:"教学方式"})).toBeVisible();
+  await expect(drawer.getByText("合成教学经历", {exact:true})).toHaveCount(0);
+  await expect(drawer.getByText("合成教学经历。", {exact:true})).toBeVisible();
   await expect(drawer.getByText("初一至初三",{exact:true})).toBeVisible();
   await expect(drawer.getByRole("button",{name:"邀请这位老师"})).toBeInViewport();
   await expectMobileFit(page);

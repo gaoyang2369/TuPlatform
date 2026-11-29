@@ -20,6 +20,7 @@ for (const identity of ["REQUESTER", "TUTOR"] as const) {
         if (failSave) return route.fulfill({ status: 503, json: { code: "SAVE_FAILED", message: "暂时无法保存，请重试。" } });
         const body = request.postDataJSON();
         expect(body.expectedVersion).toBe(0);
+        if (tutor) expect(body.casesJson[0].focus).toBe("更新后的案例");
         saved = { ...saved, displayName: body.displayName, version: 1 };
         return route.fulfill({ json: saved });
       }
@@ -31,11 +32,36 @@ for (const identity of ["REQUESTER", "TUTOR"] as const) {
       if (endpoint === "/auth/csrf") return route.fulfill({ json: { token: "mock-csrf", headerName: "X-XSRF-TOKEN" } });
       return route.fulfill({ status: 404, json: { message: "Unexpected test endpoint" } });
     });
-    await page.goto("/?view=profile");
+    await page.goto(tutor ? "/?section=verifications" : "/?view=profile");
+    const sections = page.getByRole("navigation", { name: "个人资料栏目" });
+    await expect(sections.getByRole("button")).toHaveCount(tutor ? 4 : 2);
+    if (tutor) {
+      await expect(sections.getByRole("button", { name: "学籍认证" })).toHaveAttribute("aria-current", "page");
+      await expect(page.getByRole("heading", {name:"本校学籍与资质认证"})).toBeFocused();
+      await sections.getByRole("button", {name:"基本资料"}).click();
+    }
     const navigation = page.getByRole("navigation", { name: "主要任务" });
     const profileTab = page.getByRole("navigation", { name: "个人资料栏目" }).getByRole("button", { name: "基本资料", exact: true });
     await expect(profileTab).toHaveAttribute("aria-current", "page");
     await page.locator("#field-displayName").fill("修改后的展示名");
+    if (tutor) {
+      const resumeTab = sections.getByRole("button", { name: "案例与简历" });
+      await resumeTab.click();
+      await page.getByLabel("辅导内容").fill("更新后的案例");
+      await sections.getByRole("button", { name: "学籍认证" }).click();
+      await resumeTab.click();
+      await expect(page.getByLabel("辅导内容")).toHaveValue("更新后的案例");
+      await profileTab.click();
+      await expect(page.locator("#field-displayName")).toHaveValue("修改后的展示名");
+      await page.route("**/api/v1/me/teacher-profile", route => route.fulfill({ status: 422, json: {
+        message: "请核对资料", fieldErrors: { casesJson: "请核对辅导案例", displayName: "请核对展示名" },
+      } }), { times: 1 });
+      await page.getByRole("button", { name: "保存资料" }).click();
+      await expect(resumeTab).toHaveAttribute("aria-current", "page");
+      await expect(page.getByLabel("学生年级")).toBeFocused();
+      await page.getByRole("list", {name:"填写错误"}).getByRole("link", {name:"请核对展示名"}).click();
+      await expect(page.locator("#field-displayName")).toBeFocused();
+    }
     await page.getByRole("button", { name: "保存资料", exact: true }).click();
     await expect(page.getByRole("alert")).toContainText("暂时无法保存");
     await expect(page.locator("#field-displayName")).toHaveValue("修改后的展示名");

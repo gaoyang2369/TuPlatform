@@ -33,3 +33,20 @@ export function teachingIntroduction(introduction: string) {
     ].filter(part => part.text),
   };
 }
+
+export function comparableText(text: string) {
+  return text.normalize("NFKC").replace(/[\s\p{P}]+/gu, "").toLowerCase();
+}
+
+export function compactTeachingText(direction: string, grades: string[], subjects: string[]) {
+  const directionKey = comparableText(direction);
+  // Keep the fuller subject when a short direction is already part of its name.
+  const main = (directionKey && subjects.find(subject => {
+    const key = comparableText(subject);
+    return key.length > directionKey.length && key.includes(directionKey);
+  })) || direction;
+  const mainKey = comparableText(main);
+  const remaining = (values: string[]) => values
+    .filter(value => !mainKey.includes(comparableText(value))).join(" / ");
+  return { direction: main, metadata: [remaining(grades), remaining(subjects)].filter(Boolean).join(" · ") };
+}

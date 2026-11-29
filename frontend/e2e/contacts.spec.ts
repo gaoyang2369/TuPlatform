@@ -15,7 +15,7 @@ const driver=path.join(driverRoot,version,`postgresql-${version}.jar`);
 type User={id:string;account:string;password:string};const actors:User[]=[];
 function fixture(action:string,value:string){return JSON.parse(execFileSync('java',['--class-path',driver,path.join(root,'backend/src/test/tools/BrowserFixture.java'),action,value],{encoding:'utf8',env:process.env}));}
 function user(role:string):User{const u=fixture('create',role);actors.push(u);return u;}
-async function login(page:Page,u:User){await page.goto('/?view=profile');await page.getByLabel('账号',{exact:true}).fill(u.account);await page.getByLabel('密码',{exact:true}).fill(u.password);await page.getByRole('button',{name:'登录',exact:true}).click();await expect(page.getByRole('heading',{name:/本人基本资料|让合适的人认识你/})).toBeVisible();}
+async function login(page:Page,u:User){await page.goto('/?view=profile');await page.getByLabel('账号',{exact:true}).fill(u.account);await page.getByLabel('密码',{exact:true}).fill(u.password);await page.getByRole('button',{name:'登录',exact:true}).click();await expect(page.getByRole('heading',{name:/本人基本资料|我的资料/})).toBeVisible();}
 async function write(page:Page,u:User,url:string,body:unknown,method='PUT',key=crypto.randomUUID()){
   const csrf=await(await page.request.get('/api/v1/auth/csrf')).json();
   return page.request.fetch('/api/v1'+url,{method,headers:{[csrf.headerName]:csrf.token,'X-Account-Id':u.id,'Idempotency-Key':key},data:body});
@@ -32,7 +32,7 @@ async function prepare(ownerPage:Page,tutorPage:Page,operatorPage:Page,ui=false)
   await ownerPage.locator('#field-displayName').fill('合成需求方');await ownerPage.getByRole('button',{name:'保存资料',exact:true}).click();await expect(ownerPage.locator('.feedback-toast').getByRole('status')).toContainText('资料已保存');
   await tutorPage.locator('#field-displayName').fill('合成绘画老师');await tutorPage.getByRole('checkbox',{name:'绘画',exact:true}).check();await tutorPage.getByRole('checkbox',{name:'线上',exact:true}).check();await tutorPage.locator('#field-introduction').fill('合成老师自述');
   await fillResume(tutorPage);
-  await tutorPage.getByRole('button',{name:'保存资料',exact:true}).click();await expect(tutorPage.locator('.feedback-toast').getByRole('status')).toContainText('资料已保存');await chooseAccountAction(tutorPage, "个人资料");await tutorPage.getByRole('button',{name:'预览并公开'}).click();await tutorPage.getByRole('button',{name:'确认公开资料'}).click();await expect(tutorPage.getByText('资料已公开',{exact:true})).toBeVisible();
+  await tutorPage.getByRole('button',{name:'保存资料',exact:true}).click();await expect(tutorPage.locator('.feedback-toast').getByRole('status')).toContainText('资料已保存');await chooseAccountAction(tutorPage, "个人资料");await tutorPage.getByRole('button',{name:'预览并公开'}).click();await tutorPage.getByRole('button',{name:'确认公开资料'}).click();await expect(tutorPage.getByText('已公开',{exact:true})).toBeVisible();
   let request:string;
   if(ui){
     await ownerPage.getByRole('button',{name:'我的需求',exact:true}).click();await ownerPage.getByRole('button',{name:'新建需求草稿'}).click();
@@ -349,5 +349,7 @@ async function reveal(page: Page) {
   const view = page.getByRole("button", {name:"查看对方联系方式"});
   const contacts = page.getByTestId("shared-contacts");
   await expect(view.or(contacts)).toBeVisible();
-  if (await view.isVisible()) await view.click();
+  // During a consent refresh both elements can briefly disappear. Wait for the
+  // reveal action whenever the private values are not already on screen.
+  if (!(await contacts.isVisible())) await view.click();
 }

@@ -91,9 +91,14 @@ test("浏览列表每页10条、组合筛选与详情返回保留页码",async({
   await page.keyboard.press("Escape");
   const study = page.getByRole("button",{name:"年级与科目",exact:true});
   await study.click();
-  await page.getByLabel("年级",{exact:true}).fill("高一");
+  const gradeChip = page.getByRole("button", {name:"高一",exact:true});
+  await gradeChip.click();
+  await expect(page.getByLabel("年级", {exact:true})).toHaveValue("高一");
+  await gradeChip.click();
+  await expect(page.getByLabel("年级", {exact:true})).toHaveValue("");
+  await gradeChip.click();
   await expectMobileFit(page);
-  await page.getByLabel("科目",{exact:true}).fill("物理");
+  await page.getByRole("button", {name:"物理",exact:true}).click();
   await page.keyboard.press("Escape");
   await expect(page).toHaveURL(/subject=/);
   await expect(paging).toContainText("第 1 页");await expect(cards).toHaveCount(10);

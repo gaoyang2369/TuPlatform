@@ -9,7 +9,7 @@ const emit = defineEmits<{ toggle: [code: string] }>();
 <template>
   <Popover>
     <PopoverTrigger as-child>
-      <Button variant="outline" :aria-label="label" class="h-10 gap-1 rounded-xl border-border bg-white px-2 has-[>svg]:px-2 sm:gap-2 sm:has-[>svg]:px-3">
+      <Button variant="outline" :aria-label="label" class="h-11 gap-1 rounded-xl border-border bg-white px-2 has-[>svg]:px-2">
         <component :is="icon" :class="selected.length ? 'text-primary' : 'text-muted-foreground'"/>
         <template v-if="shortLabel"><span class="sm:hidden">{{ shortLabel }}</span><span class="hidden sm:inline">{{ label }}</span></template>
         <template v-else>{{ label }}</template>
@@ -19,7 +19,7 @@ const emit = defineEmits<{ toggle: [code: string] }>();
     <PopoverContent align="start" class="box-border w-60 rounded-2xl p-3">
       <fieldset class="space-y-1"><legend class="mb-2 px-2 text-sm font-semibold">{{ label }}（可多选）</legend>
         <p v-if="!options.length" class="px-2 py-3 text-sm text-muted-foreground">暂无可选项</p>
-        <label v-for="option in options" :key="option.code" class="flex min-h-10 cursor-pointer items-center gap-3 rounded-lg px-2 text-sm hover:bg-slate-50">
+        <label v-for="option in options" :key="option.code" class="flex min-h-11 cursor-pointer items-center gap-3 rounded-lg px-2 text-sm hover:bg-slate-50">
           <input type="checkbox" :checked="selected.includes(option.code)" class="size-4 accent-primary" @change="emit('toggle', option.code)"/>{{ option.label }}
         </label>
       </fieldset>

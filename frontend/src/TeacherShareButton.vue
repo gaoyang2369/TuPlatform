@@ -35,8 +35,8 @@ async function copyLink() {
 
 <template>
   <Dialog v-model:open="open">
-    <DialogTrigger as-child><Button type="button" variant="outline" aria-label="生成分享名片" :disabled="disabled" class="min-h-10 shrink-0 gap-1.5 rounded-xl px-3 text-primary">
-      <Share2 class="size-4"/><span><span class="max-md:hidden">生成</span>分享名片</span>
+    <DialogTrigger as-child><Button type="button" variant="outline" aria-label="生成分享名片" :title="disabled ? '公开资料后即可分享名片' : undefined" :disabled="disabled" class="min-h-11 min-w-11 disabled:pointer-events-auto shrink-0 gap-1.5 rounded-xl px-3 text-primary">
+      <Share2 class="hidden size-4 max-[360px]:inline sm:inline"/><span class="max-[360px]:sr-only">分享名片</span>
     </Button></DialogTrigger>
     <DialogContent class="flex max-h-[min(94dvh,calc(100dvh-2rem-env(safe-area-inset-bottom)-env(safe-area-inset-top)))] flex-col overflow-y-auto gap-3 rounded-2xl p-4 sm:max-w-md sm:p-5">
       <DialogTitle class="pr-8 text-xl font-bold">老师分享名片</DialogTitle>
@@ -44,7 +44,7 @@ async function copyLink() {
       <div v-if="png" class="min-h-0 overflow-y-auto rounded-xl bg-slate-100 p-2 text-center">
         <img :src="png" :alt="name+'的微信分享名片'" class="mx-auto h-auto w-full rounded-lg" draggable="false">
       </div>
-      <div v-else-if="error" role="alert" class="rounded-xl bg-red-50 p-4 text-sm text-red-800">{{ error }} <button class="underline" @click="retry++">重新生成</button></div>
+      <div v-else-if="error" role="alert" class="rounded-xl bg-red-50 p-4 text-sm text-red-800">{{ error }} <button class="min-h-11 underline" @click="retry++">重新生成</button></div>
       <div v-else role="status" class="space-y-2"><Skeleton class="h-64 w-full rounded-xl"/><p class="text-sm">正在生成高清名片…</p></div>
       <p v-if="png" class="text-sm text-muted-foreground sm:pointer-fine:hidden">也可长按上方图片直接保存发送给微信好友/群聊</p>
       <div v-if="png" class="flex flex-wrap gap-2">

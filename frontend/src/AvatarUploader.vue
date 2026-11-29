@@ -8,7 +8,7 @@ import { api, ApiFailure } from "./account-api";
 import UserAvatar from "./UserAvatar.vue";
 import { useMobileViewport } from "./use-mobile-viewport";
 
-const props = defineProps<{ accountId: string; name: string; url?: string | null; teacher: boolean; disabled: boolean }>();
+const props = defineProps<{ accountId: string; name: string; url?: string | null; teacher: boolean; embedded?: boolean; disabled: boolean }>();
 const emit = defineEmits<{ uploaded: [id: string, url: string]; uploading: [busy: boolean]; expired: [] }>();
 const picker = ref<HTMLInputElement>();
 const chooseButton = ref<HTMLButtonElement>();
@@ -128,17 +128,24 @@ onBeforeUnmount(clearCrop);
 </script>
 
 <template>
-  <section aria-label="个人头像" class="space-y-4 rounded-2xl border border-border bg-card p-5 shadow-sm sm:p-8">
-    <div class="flex flex-wrap items-center gap-4">
-      <UserAvatar :url="url" :name="name" :color-key="accountId" class="size-16 rounded-2xl text-2xl"/>
-      <div class="min-w-40 flex-1 space-y-1">
+  <section aria-label="个人头像" :class="[embedded ? 'space-y-2' : 'space-y-4 rounded-2xl border border-border bg-card p-5 shadow-sm sm:p-8',
+    embedded && (error || (editing && !mobile)) && 'col-span-full']">
+    <div class="relative flex flex-wrap items-center gap-4">
+      <button v-if="embedded" ref="chooseButton" type="button" aria-label="更换头像" title="更换头像（JPG、PNG、WebP，最大 2 MB）"
+        class="relative rounded-2xl" :disabled="disabled || saving" @click="picker?.click()">
+        <UserAvatar :url="url" :name="name" :color-key="accountId" class="size-16 rounded-2xl text-2xl"/>
+        <span class="absolute -right-1 -bottom-1 grid size-6 place-items-center rounded-full border border-border bg-card text-primary"><Camera class="size-3.5"/></span>
+      </button>
+      <UserAvatar v-else :url="url" :name="name" :color-key="accountId" class="size-16 rounded-2xl text-2xl"/>
+      <div v-if="!embedded" class="min-w-40 flex-1 space-y-1">
         <h2 class="text-xl font-bold">个人头像</h2>
         <p class="text-[15px] text-secondary-foreground">{{ teacher ? '上传清晰的本人正面生活照或证件照，更容易获得家长信任' : '头像选填，也可以保留展示名首字。' }}</p>
         <p class="text-sm text-muted-foreground">JPG、PNG 或 WebP，最大 2 MB</p>
       </div>
       <input ref="picker" type="file" hidden accept="image/jpeg,image/png,image/webp" aria-label="选择头像文件" @change="selectFile">
-      <Button as-child variant="outline"><button ref="chooseButton" type="button" :disabled="disabled || saving" @click="picker?.click()"><Camera/>选择图片</button></Button>
+      <Button v-if="!embedded" as-child variant="outline" class="min-h-11"><button ref="chooseButton" type="button" :disabled="disabled || saving" @click="picker?.click()"><Camera/>选择图片</button></Button>
     </div>
+    <p v-if="embedded" class="sr-only text-xs text-muted-foreground sm:not-sr-only">JPG、PNG、WebP · 最大 2 MB</p>
     <div v-if="loading" role="status"><Skeleton class="aspect-square w-44 rounded-xl"/><span class="sr-only">正在读取图片</span></div>
     <Dialog :open="editing && mobile" @update:open="value => { if (!value) cancelCrop(); }">
       <component v-if="editing" :is="mobile ? DialogContent : 'div'"
@@ -152,11 +159,11 @@ onBeforeUnmount(clearCrop);
         <div class="space-y-4">
           <component :is="mobile ? DialogDescription : 'p'" class="text-sm text-secondary-foreground">拖动照片调整位置，方框内的画面将保存为头像。</component>
           <label class="grid gap-2 text-sm font-semibold">缩放 {{ Math.round(zoom * 100) }}%
-            <input v-model.number="zoom" type="range" min="1" max="3" step="0.01" aria-label="缩放头像" :disabled="saving" class="w-full accent-primary"/>
+            <input v-model.number="zoom" type="range" min="1" max="3" step="0.01" aria-label="缩放头像" :disabled="saving" class="min-h-11 w-full accent-primary"/>
           </label>
           <div class="flex flex-wrap gap-2">
-            <Button type="button" :disabled="disabled || saving" @click="upload"><LoaderCircle v-if="saving" class="motion-safe:animate-spin"/>{{ saving ? '上传中…' : '保存头像' }}</Button>
-            <Button type="button" variant="ghost" :disabled="saving" @click="cancelCrop">取消裁剪</Button>
+            <Button type="button" class="min-h-11" :disabled="disabled || saving" @click="upload"><LoaderCircle v-if="saving" class="motion-safe:animate-spin"/>{{ saving ? '上传中…' : '保存头像' }}</Button>
+            <Button type="button" variant="ghost" class="min-h-11" :disabled="saving" @click="cancelCrop">取消裁剪</Button>
           </div>
         </div>
         <p v-if="mobile && error" role="alert" class="rounded-xl bg-red-50 px-4 py-3 text-sm text-red-800">{{ error }}</p>

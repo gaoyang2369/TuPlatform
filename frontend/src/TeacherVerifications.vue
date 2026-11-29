@@ -66,12 +66,11 @@ onMounted(async () => {
 });
 </script>
 <template>
-  <section class="my-6 space-y-4 rounded-2xl border border-border bg-card p-4 shadow-sm sm:p-6" aria-label="本校学籍与资质认证">
+  <section class="space-y-4 rounded-2xl border border-border bg-card p-4 shadow-sm sm:p-6" aria-label="本校学籍与资质认证">
     <header class="flex flex-wrap items-center justify-between gap-2">
       <h2 ref="heading" tabindex="-1" class="flex scroll-mt-32 items-center gap-2 text-xl font-bold"><ShieldCheck class="size-5 text-primary"/>本校学籍与资质认证</h2>
     </header>
-    <p class="rounded-xl bg-blue-50 px-4 py-3 text-[15px] font-medium text-blue-900">证件仅用于平台人工核验本校在读身份，绝不对外展示或泄露</p>
-    <p class="text-sm text-secondary-foreground">请遮盖身份证号、住址等无关信息，保留核验所需的姓名、院校及在读信息或证书内容。</p>
+    <p class="text-sm leading-6 text-secondary-foreground">材料仅供平台人工核验，不对外展示。请保留姓名、院校及在读或证书信息，遮盖身份证号、住址等无关信息。</p>
     <Skeleton v-if="busy && !loaded" class="h-32 w-full rounded-xl"/>
     <div v-if="loaded" class="grid gap-4 sm:grid-cols-2">
       <article v-for="card in cards" :key="card.type" class="min-w-0 space-y-3 rounded-xl bg-slate-50 p-4">
@@ -82,13 +81,13 @@ onMounted(async () => {
         <p v-if="card.record?.status==='rejected'" class="break-words text-sm text-red-800">驳回原因：{{ card.record.reject_reason }}</p>
         <template v-if="!card.record || card.record.status==='rejected'">
           <label class="block text-sm font-medium">选择{{ card.label }}材料
-            <input type="file" accept="image/jpeg,image/png,image/webp,application/pdf" :disabled="busy" class="mt-2 block w-full text-sm file:mr-2 file:rounded-lg file:border file:border-border file:bg-white file:px-3 file:py-2" @change="select(card.type, $event)">
+            <input type="file" accept="image/jpeg,image/png,image/webp,application/pdf" :disabled="busy" class="mt-2 block min-h-11 w-full text-base file:mr-2 file:rounded-lg file:border file:border-border file:bg-white file:px-3 file:py-2" @change="select(card.type, $event)">
           </label>
           <p class="text-xs text-muted-foreground">JPG、PNG、WebP 或 PDF，最大 5 MB</p>
           <PolicyConsent v-if="card.type==='student_id'" v-model="policiesAccepted"/>
           <Button type="button" class="min-h-11" :disabled="busy || !files[card.type] || (card.type==='student_id' && !policiesAccepted)" @click="submit(card.type)">提交{{ card.label }}认证</Button>
         </template>
-        <a v-if="card.record?.proof_available" class="block py-2 text-sm font-semibold text-primary underline" :href="'/api/verifications/' + card.record.id + '/proof'">下载本人已提交材料</a>
+        <a v-if="card.record?.proof_available" class="inline-flex min-h-11 items-center py-2 text-sm font-semibold text-primary underline" :href="'/api/verifications/' + card.record.id + '/proof'">下载本人已提交材料</a>
       </article>
     </div>
     <div v-if="error" class="flex flex-wrap items-center justify-between gap-x-3 rounded-xl bg-red-50 px-4 py-2 text-sm text-red-800">

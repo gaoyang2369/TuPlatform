@@ -54,10 +54,9 @@ const facts = computed(() => {
         <p v-if="audience" class="text-[15px] font-semibold">{{ audience }}</p>
         <p v-if="fields.goal" class="line-clamp-2 text-[15px] leading-6 text-secondary-foreground">{{ fields.goal }}</p>
       </div>
-      <div class="flex flex-wrap gap-2 text-xs text-secondary-foreground">
-        <span v-if="place" class="inline-flex items-center gap-1 rounded-full bg-slate-100 px-2.5 py-1"><MapPin class="size-3.5 shrink-0"/>{{ place }}</span>
-        <span class="inline-flex items-center gap-1 rounded-full bg-slate-100 px-2.5 py-1"><component :is="fields.serviceMode === 'ONLINE' ? Monitor : Users" class="size-3.5"/>{{ mode || '方式留待沟通' }}</span>
-      </div>
+      <p class="flex min-w-0 items-center gap-2 text-sm text-secondary-foreground"><MapPin class="size-4 shrink-0"/>
+        <span class="truncate">{{ [place, mode || '方式留待沟通'].filter(Boolean).join(' · ') }}</span>
+      </p>
       <p class="flex items-start gap-2 text-sm text-secondary-foreground"><CalendarClock class="mt-0.5 size-4 shrink-0"/>{{ timeSummary(fields) }}</p>
       <p v-if="displayName" class="mt-auto flex items-center gap-2 text-xs text-muted-foreground"><UserRound class="size-3.5"/>{{ displayName }}</p>
       <button type="button" :disabled="openDisabled" :aria-label="`查看需求：${fields.title || '未填写标题'}`" class="card-open mt-auto self-end" @click="emit('open', $event)">查看需求<ArrowRight class="size-4" aria-hidden="true"/></button>

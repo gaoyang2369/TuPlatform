@@ -25,7 +25,7 @@ test("老师提交和重提私有证件，运营核验，家长查看双徽章",
     const card = parent.locator(".teacher-card").filter({hasText: "合成核验老师"});
     await expect(card.getByText("邮箱已验证")).toBeVisible();
     await card.getByRole("button", {name:"查看老师"}).click();
-    await expect(parent.getByRole("dialog")).toContainText("该老师已通过邮箱验证，学籍信息核验中；具体授课安排由双方协商确认。");
+    await expect(parent.getByRole("dialog")).toContainText("已验证邮箱，尚未完成本校学籍核验。授课内容、时间和费用由双方协商。");
     await parent.getByRole("button", {name:"关闭"}).click();
 
     await page.route("**/api/v1/verifications", route => route.fulfill({status:503,json:{message:"暂时无法读取认证"}}),{times:1});
@@ -98,12 +98,12 @@ test("老师提交和重提私有证件，运营核验，家长查看双徽章",
     await expect(school.getByRole("link")).toHaveCount(0);
     await parent.reload();
     await expect(card).toContainText("本校学籍已核验");
-    await expect(card).toContainText("技能证书已核验");
+    await expect(card).not.toContainText("技能证书已核验");
     await card.getByRole("button", {name:"查看老师"}).click();
     const drawer = parent.getByRole("dialog");
     await expect(drawer).toContainText("本校学籍已核验");
     await expect(drawer).toContainText("技能证书已核验");
-    await expect(drawer).toContainText("该老师已完成本校在读学籍核验；具体授课安排与费用由双方协商确认。");
+    await expect(drawer).toContainText("已核验本校在读学籍。授课内容、时间和费用由双方协商。");
     await expect(drawer.getByRole("link", {name: /证件|材料/})).toHaveCount(0);
     expect(await parent.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1)).toBe(true);
     expect((await parent.request.get(proof)).status()).toBe(404);
@@ -116,15 +116,20 @@ test("老师提交和重提私有证件，运营核验，家长查看双徽章",
     await parent.getByRole("button", {name:"坪山街道"}).click();
     await parent.getByRole("checkbox", {name:"坪山街道"}).check();
     await parent.keyboard.press("Escape");
-    await parent.getByRole("button", {name:"支持试课"}).click();
-    const verified = parent.getByRole("button", {name:"仅看已核验"});
+    const more = parent.getByRole("button", { name: /更多筛选/ });
+    await more.click();
+    await parent.getByRole("switch", {name:"支持试课"}).check();
+    const verified = parent.getByRole("switch", {name:"仅看已核验"});
     await verified.click();
     await expect(parent).toHaveURL(url => url.searchParams.get("grade") === "初二"
       && url.searchParams.get("subject") === "数学" && url.searchParams.get("area") === "PS_PINGSHAN"
       && url.searchParams.get("trial_only") === "true" && url.searchParams.get("verified_only") === "true");
     await parent.reload();
     await expect(card).toBeVisible();
-    await expect(verified).toHaveAttribute("aria-pressed", "true");
+    await expect(more).toContainText("2");
+    await more.click();
+    await expect(verified).toBeChecked();
+    await parent.keyboard.press("Escape");
 
     await study.click();
     await parent.getByLabel("科目", {exact:true}).fill("合成无匹配科目");

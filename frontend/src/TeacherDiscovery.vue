@@ -1,8 +1,9 @@
 <script setup lang="ts">
 import { track } from "./analytics";
 import { computed, onBeforeUnmount, onMounted, watch, ref } from "vue";
-import { ArrowLeft, ArrowRight, BadgeCheck, CircleDollarSign, MapPin, MessagesSquare, Monitor, RotateCcw, Search } from "@lucide/vue";
+import { ArrowLeft, ArrowRight, BadgeCheck, CircleDollarSign, MapPin, SlidersHorizontal, MessagesSquare, Monitor, RotateCcw, Search } from "@lucide/vue";
 import { Button } from "@/components/ui/button";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import DiscoverySheet from "./DiscoverySheet.vue";
 import DiscoveryCategories from "./DiscoveryCategories.vue";
 import DiscoveryFilter from "./DiscoveryFilter.vue";
@@ -39,6 +40,7 @@ const toggles = [
   { key: "trialOnly", label: "支持试课", icon: MessagesSquare },
   { key: "verifiedOnly", label: "仅看已核验", icon: BadgeCheck },
 ] as const;
+const moreCount = computed(() => toggles.filter(option => filters.value[option.key]).length);
 const hasFilters = computed(() => Object.values(filterQuery(filters.value)).some(Boolean));
 
 function failure(e: unknown) {
@@ -61,30 +63,41 @@ watch(() => detail.value?.id, id => { if (id) track("open_teacher_detail"); });
 </script>
 
 <template>
-  <section class="space-y-6 text-foreground sm:space-y-8">
-    <header ref="heading" tabindex="-1" class="scroll-mt-24 space-y-3 outline-none">
-      <p class="inline-flex items-center gap-1.5 rounded-full bg-orange-50 px-3 py-1 text-xs font-semibold text-orange-700"><MapPin class="size-3.5 text-neighborhood-orange"/>深圳 · 坪山</p>
-      <h1 class="text-3xl font-bold tracking-tight sm:text-[40px]">发现老师</h1>
-      <p class="text-[15px] leading-7 text-secondary-foreground">按年级、科目和授课安排查找老师，也可只看支持试课或本校学籍已核验的老师。</p>
+  <section class="space-y-4 text-foreground">
+    <header ref="heading" tabindex="-1" class="flex scroll-mt-24 flex-wrap items-center gap-x-3 gap-y-1 outline-none">
+      <h1 class="text-2xl font-bold tracking-tight sm:text-3xl">发现老师</h1>
+      <span class="inline-flex items-center gap-1 text-sm text-muted-foreground"><MapPin class="size-4"/>深圳 · 坪山</span>
+      <p role="status" class="ml-auto text-sm text-muted-foreground">{{ listBusy ? '正在读取老师…' : listError ? '' : '本页 ' + items.length + ' 位' }}</p>
     </header>
-    <div class="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200/80 bg-card p-3 shadow-xs sm:p-5">
+    <div class="flex flex-wrap items-center gap-x-2 gap-y-1 rounded-2xl border border-border bg-card p-2 shadow-sm">
       <DiscoveryCategories :codes="options.categoryCodes" :active="filters.category" @select="apply({ ...filters, category: $event })"/>
-      <div role="group" aria-label="更多筛选条件" class="discovery-strip flex flex-wrap items-center gap-1.5 py-1 md:py-0 sm:gap-2">
+      <div role="group" aria-label="更多筛选条件" class="discovery-strip flex flex-wrap items-center gap-1">
         <DiscoveryFilter v-for="group in groups" :key="group.key" :label="group.label" :icon="group.icon" :options="group.options" :selected="filters[group.key]" @toggle="toggle(group.key, $event)"/>
         <DiscoveryStudyFilter teacher-grades :grade="filters.grade" :subject="filters.subject"
           @update:grade="apply({ ...filters, grade: $event })" @update:subject="apply({ ...filters, subject: $event })"/>
-        <Button v-for="option in toggles" :key="option.key" variant="outline" :aria-pressed="filters[option.key]"
-          class="h-10 gap-1.5 rounded-full has-[>svg]:px-2 aria-pressed:border-blue-300 aria-pressed:bg-blue-50 aria-pressed:text-primary sm:has-[>svg]:px-3"
-          @click="apply({ ...filters, [option.key]: !filters[option.key] })"><component :is="option.icon"/>{{ option.label }}</Button>
-        <button v-if="hasFilters" class="inline-flex min-h-10 items-center gap-1.5 px-2 text-sm text-primary" @click="resetFilters"><RotateCcw class="size-4"/>重置筛选</button>
+        <Popover>
+          <PopoverTrigger as-child>
+            <Button variant="outline" class="min-h-11 gap-1 rounded-xl bg-white has-[>svg]:px-2">
+              <SlidersHorizontal/>更多筛选<span v-if="moreCount" class="rounded-full bg-blue-50 px-1.5 text-xs font-semibold text-primary">{{ moreCount }}</span>
+            </Button>
+          </PopoverTrigger>
+          <PopoverContent align="end" class="w-48 rounded-2xl p-2">
+            <label v-for="option in toggles" :key="option.key" class="relative flex min-h-11 cursor-pointer items-center gap-2 rounded-lg px-2 text-sm hover:bg-slate-50">
+              <input type="checkbox" role="switch" :checked="filters[option.key]" class="peer absolute inset-0 size-full cursor-pointer opacity-0" @change="apply({ ...filters, [option.key]: !filters[option.key] })"/>
+              <component :is="option.icon" class="size-4 text-muted-foreground"/>{{ option.label }}
+              <span aria-hidden="true" class="ml-auto h-5 w-9 rounded-full bg-slate-300 p-0.5 peer-checked:bg-primary peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-primary peer-checked:[&>span]:translate-x-4">
+                <span class="block size-4 rounded-full bg-white motion-safe:transition-transform"/>
+              </span>
+            </label>
+          </PopoverContent>
+        </Popover>
+        <button v-if="hasFilters" class="inline-flex min-h-11 items-center gap-1.5 px-2 text-sm text-primary" @click="resetFilters"><RotateCcw class="size-4"/>重置筛选</button>
       </div>
-      <p v-if="optionsError" role="alert" class="text-sm text-red-700">{{ optionsError }} <button class="underline" @click="loadOptions">重新读取筛选项</button></p>
+      <p v-if="optionsError" role="alert" class="text-sm text-red-700">{{ optionsError }} <button class="min-h-11 underline" @click="loadOptions">重新读取筛选项</button></p>
     </div>
     <div v-if="listError" role="alert" class="flex flex-wrap items-center gap-3 rounded-2xl bg-red-50 p-4 text-sm text-red-800">{{ listError }} <Button variant="outline" @click="retryList">重新读取</Button></div>
     <section aria-label="老师列表" :aria-busy="listBusy" class="space-y-4">
-      <div class="flex items-baseline justify-between gap-3"><h2 class="text-xl font-bold">老师列表</h2>
-        <p role="status" class="text-sm text-muted-foreground">{{ listBusy ? '正在读取老师…' : listError ? '' : `本页 ${items.length} 位` }}</p>
-      </div>
+      <h2 class="sr-only">老师列表</h2>
       <div v-if="listBusy && !items.length" aria-hidden="true" class="grid grid-cols-1 gap-4 md:grid-cols-2 md:gap-6 lg:grid-cols-3">
         <div v-for="i in 3" :key="i" class="space-y-5 rounded-2xl border border-border bg-card p-6"><Skeleton class="size-12 rounded-xl"/><Skeleton class="h-5 w-2/3"/><Skeleton class="h-4 w-full"/><Skeleton class="h-11 w-full"/></div>
       </div>
@@ -101,9 +114,9 @@ watch(() => detail.value?.id, id => { if (id) track("open_teacher_detail"); });
         </article>
       </TransitionGroup>
       <nav v-if="items.length || pageNumber>1" aria-label="老师分页" class="flex items-center justify-between gap-3 py-3">
-        <Button variant="outline" :disabled="listBusy || pageNumber===1" @click="changePage(-1)"><ArrowLeft/>上一页</Button>
+        <Button variant="outline" class="min-h-11" :disabled="listBusy || pageNumber===1" @click="changePage(-1)"><ArrowLeft/>上一页</Button>
         <span aria-live="polite" class="text-sm text-secondary-foreground">第 {{ pageNumber }} 页 · 每页10位</span>
-        <Button variant="outline" :disabled="listBusy || !nextCursor" @click="changePage(1)">下一页<ArrowRight/></Button>
+        <Button variant="outline" class="min-h-11" :disabled="listBusy || !nextCursor" @click="changePage(1)">下一页<ArrowRight/></Button>
       </nav>
     </section>
     <DiscoverySheet :open="!!selectedId" title="老师资料" description="查看教学安排，合适时可直接邀请老师。" @close="close" @restore-focus="restoreFocus">

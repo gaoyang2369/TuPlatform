@@ -4,7 +4,7 @@ import TeacherRating from "./TeacherRating.vue";
 import { computed } from "vue";
 import { BadgeCheck, MapPin, Clock3, Info, BookOpen, GraduationCap, Monitor, ArrowRight, Sparkles, FileText } from "@lucide/vue";
 import { moneyText } from "./discovery-display";
-import { teachingIntroduction } from "./teacher-introduction";
+import { comparableText, compactTeachingText, teachingIntroduction } from "./teacher-introduction";
 import type { PublicTeacher } from "./match-types";
 import { categoryNames, areaNames, modeNames } from "./request-display";
 
@@ -17,16 +17,26 @@ const rate = computed(() => {
   return min === max ? min : `${min}–${max}`;
 });
 const introduction = computed(() => teachingIntroduction(props.teacher.introduction));
-const cardDirection = computed(() => introduction.value.direction || introduction.value.paragraphs.map(p => p.text).join("\n"));
 const grade = computed(() => props.teacher.teachGrades?.join(" / ") || introduction.value.grade);
 const subject = computed(() => props.teacher.teachSubjects?.join(" / ") || introduction.value.subject);
 const education = computed(() => [props.teacher.collegeMajor, props.teacher.gradeLevel].filter(Boolean).join(" · "));
 const supportsTrial = computed(() => props.teacher.trialPolicy && props.teacher.trialPolicy !== "暂不支持试课");
-const cardMetadata = computed(() => [grade.value, subject.value].filter(Boolean).join(" · "));
+const card = computed(() => compactTeachingText(
+  introduction.value.direction || introduction.value.paragraphs.map(p => p.text).join("\n"),
+  grade.value.split(" / "), subject.value.split(" / "),
+));
+const categories = computed(() => props.teacher.categoryCodes.map(code => categoryNames[code] || code).join("/"));
+const modes = computed(() => props.teacher.serviceModes.map(code => modeNames[code] || code).join("/"));
+const streets = computed(() => props.teacher.areaCodes.map(code => areaNames[code] || code).join("/"));
+const serviceLine = computed(() => [categories.value, streets.value && streets.value + "街道", modes.value].filter(Boolean).join(" · "));
+const showExperience = computed(() => props.teacher.yearsExp &&
+  !comparableText(props.teacher.introduction || "").includes(comparableText(props.teacher.yearsExp)));
 const facts = computed(() => [
+  { label: "服务类别", text: categories.value, icon: BookOpen },
+  { label: "授课方式", text: modes.value, icon: Monitor },
   { label: "年级范围", text: grade.value, icon: GraduationCap },
   { label: "教授科目", text: subject.value, icon: BookOpen },
-  { label: "服务街道", text: props.teacher.areaCodes.map(code => (areaNames[code] || code) + "街道").join("、") || (props.teacher.serviceModes.includes("ONLINE") ? "线上授课" : ""), icon: MapPin },
+  { label: "服务街道", text: streets.value && streets.value + "街道", icon: MapPin },
   { label: "可授时段", text: props.teacher.availabilityText || "时间可协商", icon: Clock3 },
   { label: "首次试课政策", text: props.teacher.trialPolicy, icon: Sparkles },
 ].filter(fact => fact.text));
@@ -42,7 +52,7 @@ const facts = computed(() => [
           <h2 class="text-xl leading-snug font-bold">{{ teacher.displayName }}</h2>
           <div v-if="publicProfile" class="mt-1 flex flex-wrap gap-1.5">
             <span class="inline-flex items-center gap-1 rounded-full bg-blue-50 px-2 py-0.5 text-xs font-semibold text-blue-700"><BadgeCheck class="size-3.5"/>{{ teacher.is_school_verified ? '本校学籍已核验' : '邮箱已验证' }}</span>
-            <span v-if="teacher.is_skill_verified" class="inline-flex items-center gap-1 rounded-full bg-slate-100 px-2 py-0.5 text-xs font-medium text-slate-700"><BadgeCheck class="size-3.5"/>技能证书已核验</span>
+            <span v-if="teacher.is_skill_verified && !compact" class="inline-flex items-center gap-1 rounded-full bg-slate-100 px-2 py-0.5 text-xs font-medium text-slate-700"><BadgeCheck class="size-3.5"/>技能证书已核验</span>
           </div>
         </div>
       </div>
@@ -61,22 +71,18 @@ const facts = computed(() => [
     </header>
     <template v-if="publicProfile && !compact">
       <p v-if="introduction.direction" class="text-base font-semibold">{{ introduction.direction }}</p>
-      <dl class="grid grid-cols-2 gap-3">
-        <div v-for="fact in facts" :key="fact.label" class="min-w-0 rounded-xl bg-slate-50 p-3.5">
-          <dt class="mb-1.5 flex items-center gap-1.5 text-xs font-semibold text-slate-500"><component :is="fact.icon" class="size-3.5"/>{{ fact.label }}</dt>
+      <dl class="grid grid-cols-2 gap-x-4 gap-y-3 rounded-xl bg-slate-50 p-4">
+        <div v-for="fact in facts" :key="fact.label" class="min-w-0">
+          <dt class="mb-0.5 flex items-center gap-1.5 text-xs font-semibold text-slate-500"><component :is="fact.icon" class="size-3.5"/>{{ fact.label }}</dt>
           <dd class="whitespace-pre-line text-[15px] font-medium">{{ fact.text }}</dd>
         </div>
       </dl>
-      <div class="flex flex-wrap gap-2 text-xs text-secondary-foreground">
-        <span v-for="code in teacher.categoryCodes" :key="code" class="rounded-full bg-stone-100 px-2.5 py-1">{{ categoryNames[code] || code }}</span>
-        <span v-for="code in teacher.serviceModes" :key="code" class="rounded-full bg-slate-100 px-2.5 py-1">{{ modeNames[code] || code }}</span>
-      </div>
       <section v-if="teacher.teachingStyleTags?.length" class="space-y-2">
         <h3 class="text-lg font-bold">教学风格</h3>
         <div class="flex flex-wrap gap-2"><span v-for="tag in teacher.teachingStyleTags" :key="tag" class="rounded-full bg-blue-50 px-3 py-1 text-sm text-blue-800">{{ tag }}</span></div>
       </section>
-      <p v-if="teacher.yearsExp" class="text-[15px] font-semibold"><GraduationCap class="mr-1 inline size-4 text-primary"/>{{ teacher.yearsExp }}</p>
-      <section v-for="part in introduction.paragraphs.filter(p => p.label !== '服务说明')" :key="part.label" class="space-y-1.5">
+      <p v-if="showExperience" class="text-[15px] font-semibold"><GraduationCap class="mr-1 inline size-4 text-primary"/>{{ teacher.yearsExp }}</p>
+      <section v-for="part in introduction.paragraphs" :key="part.label" class="space-y-1.5">
         <h3 class="text-lg font-bold">{{ part.label }}</h3>
         <p class="whitespace-pre-line text-[15px] leading-7 text-secondary-foreground">{{ part.text }}</p>
       </section>
@@ -88,26 +94,21 @@ const facts = computed(() => [
           <p class="whitespace-pre-line text-[15px] leading-6 text-secondary-foreground">{{ item.outcome }}</p>
         </article>
       </section>
-      <section class="space-y-2"><h3 class="text-lg font-bold">服务说明</h3>
-        <p class="whitespace-pre-line text-[15px] leading-7 text-secondary-foreground">{{ introduction.paragraphs.find(p => p.label === '服务说明')?.text || '授课内容、具体时间和费用由双方沟通确认。' }}</p>
+      <section v-if="teacher.resumePdfUrl" aria-label="完整简历（PDF）" class="flex min-w-0 items-center gap-2 text-sm">
+        <FileText class="size-4 shrink-0 text-muted-foreground"/><span class="min-w-0 flex-1 truncate" :title="teacher.resumePdfName || undefined">{{ teacher.resumePdfName || '完整简历.pdf' }}</span>
+        <a class="inline-flex min-h-11 min-w-11 items-center justify-center font-semibold text-primary" target="_blank" rel="noopener" :href="teacher.resumePdfUrl">预览</a>
+        <a class="inline-flex min-h-11 min-w-11 items-center justify-center font-semibold text-primary" :href="teacher.resumePdfUrl + '?download=true'" :download="teacher.resumePdfName || '简历.pdf'">下载</a>
       </section>
-      <p class="flex items-start gap-2 rounded-xl bg-blue-50 p-3 text-sm text-secondary-foreground"><Info class="mt-0.5 size-4 shrink-0 text-primary"/>{{ teacher.is_school_verified ? '该老师已完成本校在读学籍核验；具体授课安排与费用由双方协商确认。' : '该老师已通过邮箱验证，学籍信息核验中；具体授课安排由双方协商确认。' }}</p>
-      <section v-if="teacher.resumePdfUrl" class="space-y-2 rounded-2xl border border-blue-100 bg-blue-50 p-4">
-        <h3 class="flex items-center gap-2 font-bold"><FileText class="size-5 text-primary"/>完整简历（PDF）</h3>
-        <p class="break-all text-sm text-secondary-foreground">{{ teacher.resumePdfName }}</p>
-        <div class="flex gap-3 text-sm font-semibold text-primary">
-          <a class="py-2 underline" target="_blank" rel="noopener" :href="teacher.resumePdfUrl">查看完整简历</a>
-          <a class="py-2 underline" :href="teacher.resumePdfUrl + '?download=true'" :download="teacher.resumePdfName || '简历.pdf'">下载 PDF</a>
-        </div>
-      </section>
+      <p class="flex items-start gap-2 text-xs leading-5 text-muted-foreground"><Info class="mt-0.5 size-4 shrink-0"/>{{ teacher.is_school_verified ? '已核验本校在读学籍。' : '已验证邮箱，尚未完成本校学籍核验。' }}授课内容、时间和费用由双方协商。</p>
     </template>
     <template v-else>
       <div v-if="compact" class="teacher-introduction space-y-1.5">
-        <p v-if="cardDirection" class="line-clamp-2 whitespace-pre-line text-[15px] leading-6 font-medium">{{ cardDirection }}</p>
-        <p v-if="cardMetadata" class="text-sm leading-6 text-secondary-foreground">{{ cardMetadata }}</p>
+        <p v-if="card.direction" class="line-clamp-2 whitespace-pre-line text-[15px] leading-6 font-medium">{{ card.direction }}</p>
+        <p v-if="card.metadata" class="text-sm leading-6 text-secondary-foreground">{{ card.metadata }}</p>
       </div>
       <p v-else-if="teacher.introduction" class="teacher-introduction whitespace-pre-line text-[15px] leading-7 text-secondary-foreground">{{ teacher.introduction }}</p>
-      <div class="flex flex-wrap gap-2">
+      <p v-if="compact && serviceLine" class="flex min-w-0 items-center gap-2 text-sm text-secondary-foreground"><MapPin class="size-4 shrink-0"/><span class="truncate" :title="serviceLine">{{ serviceLine }}</span></p>
+      <div v-else-if="!compact" class="flex flex-wrap gap-2">
         <span v-for="code in teacher.categoryCodes" :key="code" class="rounded-full bg-stone-100 px-2.5 py-1 text-xs text-secondary-foreground">{{ categoryNames[code] || code }}</span>
         <span v-for="code in teacher.areaCodes" :key="code" class="inline-flex items-center gap-1 rounded-full bg-slate-100 px-2.5 py-1 text-xs text-secondary-foreground"><MapPin class="size-3.5"/>{{ areaNames[code] || code }}街道</span>
         <span v-for="code in teacher.serviceModes" :key="code" class="inline-flex items-center gap-1 rounded-full bg-slate-100 px-2.5 py-1 text-xs text-secondary-foreground"><Monitor class="size-3.5"/>{{ modeNames[code] || code }}</span>

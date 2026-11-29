@@ -15,7 +15,7 @@ type User={id:string;account:string;password:string};
 const actors:User[]=[];
 function fixture(action:string,value:string){return JSON.parse(execFileSync("java",["--class-path",driver,path.join(root,"backend/src/test/tools/BrowserFixture.java"),action,value],{encoding:"utf8",env:process.env}));}
 function user(role:string):User{const result=fixture("create",role);actors.push(result);return result;}
-async function login(page:Page,u:User){await page.goto("/?view=profile");await page.getByLabel("账号",{exact:true}).fill(u.account);await page.getByLabel("密码",{exact:true}).fill(u.password);await page.getByRole("button",{name:"登录",exact:true}).click();await expect(page.getByRole("heading",{name:/本人基本资料|让合适的人认识你/})).toBeVisible();}
+async function login(page:Page,u:User){await page.goto("/?view=profile");await page.getByLabel("账号",{exact:true}).fill(u.account);await page.getByLabel("密码",{exact:true}).fill(u.password);await page.getByRole("button",{name:"登录",exact:true}).click();await expect(page.getByRole("heading",{name:/本人基本资料|我的资料/})).toBeVisible();}
 async function write(page:Page,u:User,url:string,body:unknown,method="POST",key=crypto.randomUUID()){
   const csrf=await(await page.request.get("/api/v1/auth/csrf")).json();
   const result=await page.request.fetch("/api/v1"+url,{method,headers:{[csrf.headerName]:csrf.token,"X-Account-Id":u.id,"Idempotency-Key":key},data:body});
@@ -104,7 +104,8 @@ test("裁剪上传头像后，发现、抽屉和双方撮合展示对应账号",
     async function upload(actorPage: Page, isTeacher: boolean) {
       await actorPage.goto("/?view=profile");
       const panel = actorPage.getByRole("region", { name: "个人头像" });
-      await expect(panel).toContainText(isTeacher ? "上传清晰的本人正面生活照或证件照" : "头像选填");
+      if (isTeacher) await expect(panel.getByRole("button", { name: "更换头像" })).toBeVisible();
+      else await expect(panel).toContainText("头像选填");
       const picker = panel.locator('input[type=file]');
       await picker.setInputFiles({ name: "large.png", mimeType: "image/png", buffer: Buffer.alloc(2 * 1024 * 1024 + 1) });
       await expect(panel.getByRole("alert")).toContainText("不能超过 2 MB");

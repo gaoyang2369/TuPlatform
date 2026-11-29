@@ -10,6 +10,7 @@ export function readScreen(search?: string): Screen {
   if (search === undefined && /^\/admin\/?$/.test(location.pathname)) return "review";
   const query = new URLSearchParams(search ?? location.search);
   const value = query.get("view");
+  if (!value && !query.has("request") && query.get("section") === "verifications") return "profile";
   return screens.includes(value as Screen) ? value as Screen : query.has("request") ? "public" : "home";
 }
 let currentUrl = location.pathname + location.search;
