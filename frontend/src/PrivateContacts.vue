@@ -4,7 +4,7 @@ import {api,ApiFailure} from './account-api.ts';
 import type {Contacts} from './contact-types.ts';
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
-import { LockKeyhole, RefreshCw, ShieldCheck } from "@lucide/vue";
+import { LockKeyhole, ShieldCheck } from "@lucide/vue";
 import ConfirmDialog from './ConfirmDialog.vue';
 const emit=defineEmits<{expired:[]}>();
 const saved=ref<Contacts|null>(null),latest=ref<Contacts|null>(null),busy=ref(false),conflict=ref(false),error=ref(''),notice=ref('');
@@ -37,13 +37,17 @@ onBeforeUnmount(()=>{alive=false;window.removeEventListener('beforeunload',befor
 <section class="space-y-5 text-foreground [overflow-wrap:anywhere]">
   <header class="flex flex-wrap items-center justify-between gap-3">
     <div><h1 class="text-3xl font-bold tracking-tight">本人私密联系方式</h1><p class="mt-2 text-[15px] text-secondary-foreground">仅在双方同意后向对方展示，邮箱始终保密。</p></div>
-    <Button variant="outline" :disabled="busy" @click="read"><RefreshCw/>读取最新联系方式</Button>
   </header>
-  <p v-if="error" class="rounded-xl bg-red-50 p-4 text-sm text-red-800" role="alert">{{ error }}</p>
+  <div v-if="conflict || error" class="flex flex-wrap items-center justify-between gap-x-3 rounded-xl px-4 py-2 text-sm" :class="conflict ? 'bg-orange-50 text-orange-900' : 'bg-red-50 text-red-800'">
+    <div>
+      <p v-if="error" role="alert">{{ error }}</p>
+      <p v-if="conflict">{{ latest ? '请核对最新保存内容，再选择如何继续。' : '保存版本已变化，请先读取最新内容并核对。若上次响应丢失，可通过最新保存内容确认结果。' }}</p>
+    </div>
+    <Button variant="ghost" class="min-h-11" :disabled="busy" @click="read">读取最新内容</Button>
+  </div>
   <p v-if="notice" class="rounded-xl bg-blue-50 p-4 text-sm text-foreground" role="status">{{ notice }}</p>
   <div v-if="latest" class="space-y-3 rounded-xl bg-orange-50 p-4"><h2 class="font-bold">最新保存内容</h2><p>手机号：{{latest.phone?'+86 '+latest.phone:'未填写'}}；微信：{{latest.wechat||'未填写'}}</p>
     <div class="flex flex-wrap gap-2"><Button variant="secondary" @click="useLatest()">载入最新内容，放弃输入</Button><Button variant="outline" @click="useLatest(true)">已核对，保留输入</Button></div></div>
-  <p v-if="conflict" class="rounded-xl bg-orange-50 p-4 text-sm text-orange-900">保存版本已变化，先读取最新内容并核对。若上次响应丢失，可通过最新保存内容确认结果。</p>
   <form v-if="saved" class="rounded-2xl border border-border bg-card p-5 shadow-sm sm:p-8" @submit.prevent="requestSave">
     <fieldset :disabled="busy" class="space-y-5"><legend class="mb-3 flex items-center gap-2 text-xl font-bold"><LockKeyhole class="size-5"/>仅本人维护</legend>
       <p v-if="!saved.phone && !saved.wechat" class="text-sm text-secondary-foreground">尚未填写联系方式。手机号和微信均为选填，可在互选后补充。</p>

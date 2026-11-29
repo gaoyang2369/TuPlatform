@@ -24,7 +24,7 @@ for (const legacy of [false, true]) {
       if(endpoint===`/requests/${id}`)return route.fulfill({json:saved});
       return route.fulfill({status:404,json:{message:"Unexpected test endpoint"}});
     });
-    await page.goto("/");await page.getByRole("button",{name:"我的需求",exact:true}).click();await page.getByRole("button",{name:"继续填写",exact:true}).click();
+    await page.goto("/");await page.getByRole("button",{name:"我的需求",exact:true}).click();await page.getByRole("button",{name:"继续填写"}).click();
     const location=page.getByLabel("公开街道");
     await expectMobileFit(page);
     if(legacy){
@@ -77,10 +77,11 @@ for (const legacy of [false, true]) {
     await page.locator("#draft-availabilityNote").fill("周日下午优先");await page.locator("#draft-expectedStartDate").fill("2099-01-01");
     await page.getByRole("button",{name:"保存并预览",exact:true}).click();
     await expect(summary).toContainText("周日下午优先");await expect(summary).toContainText("2099-01-01");
-    await page.getByRole("button",{name:"返回我的需求",exact:true}).first().click();await page.getByRole("button",{name:"继续填写",exact:true}).click();
+    await page.getByRole("button",{name:"返回我的需求",exact:true}).first().click();await page.getByRole("button",{name:"继续填写"}).click();
     await expect(page.locator("#draft-grade")).toHaveValue("高二");await expect(location).toHaveValue("石井街道");await page.getByRole("button",{name:"2. 时间预算",exact:true}).click();
     await expect(page.getByRole("radio",{name:"选择偏好时段",exact:true})).toBeChecked();await expect(page.getByRole("button",{name:"下午",exact:true})).toHaveAttribute("aria-pressed","true");
-    await page.getByRole("button",{name:"保存并预览",exact:true}).click();await page.getByRole("radio",{name:"我作为监护人为未成年人发布本条需求。",exact:true}).check();await submit.click();
+    await page.getByRole("button",{name:"保存并预览",exact:true}).click();await page.getByRole("radio",{name:"我作为监护人为未成年人发布本条需求。",exact:true}).check();
+    await page.getByRole("checkbox",{name:/我已阅读并同意/}).check();await submit.click();
     await expect(page.getByText("待审核",{exact:true})).toBeVisible();expect(submitted).toBe(true);
   });
 }

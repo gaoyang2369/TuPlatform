@@ -56,16 +56,22 @@ test("老师卡片展示教学方向，十位分页、失败重试及详情返�
   await page.screenshot({path:path.resolve(import.meta.dirname,`../../.tools/teacher-discovery/cards-${info.project.name}.png`),fullPage:false});
   if (await page.evaluate(() => matchMedia("(hover: hover)").matches)) {
     const button = cards.first().getByRole("button", {name:"查看老师"});
-    await cards.first().getByRole("heading").hover();
-    await expect(button).toHaveCSS("background-color", "rgb(37, 99, 235)");
-    await expect(button).toHaveCSS("color", "rgb(255, 255, 255)");
+    await cards.first().hover({position:{x:20,y:20}});
+    await expect(button).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
+    await expect(button).toHaveCSS("color", "rgb(37, 99, 235)");
   }
   failNext=true;await paging.getByRole("button",{name:"下一页"}).click();await expect(page.getByRole("alert")).toContainText("暂时无法读取");await expect(paging).toContainText("第 1 页");await expect(cards.first()).toContainText("合成老师 01");
   await page.getByRole("button",{name:"重新读取",exact:true}).click();await expect(paging).toContainText("第 2 页");await expect(cards).toHaveCount(10);await expect(cards.first()).toContainText("合成老师 11");
   await paging.getByRole("button",{name:"下一页"}).click();await expect(cards).toHaveCount(3);await expect(paging).toContainText("第 3 页");await expect(paging.getByRole("button",{name:"下一页"})).toBeDisabled();
   await paging.getByRole("button",{name:"上一页"}).click();await expect(cards.first()).toContainText("合成老师 11");
-  await cards.first().getByRole("button",{name:"查看老师"}).click();await expect(page.getByRole("heading",{name:"合成老师 11",exact:true})).toBeVisible();await expect(page.getByRole("button",{name:"邀请这位老师",exact:true})).toBeVisible();
+  await cards.first().click({position:{x:20,y:20}});await expect(page.getByRole("heading",{name:"合成老师 11",exact:true})).toBeVisible();await expect(page.getByRole("button",{name:"邀请这位老师",exact:true})).toBeVisible();
   const drawer = page.getByRole("dialog",{name:"老师资料"});
+  const close = drawer.getByRole("button", { name: "关闭", exact: true });
+  const share = drawer.getByRole("button", {name:"生成分享名片"});
+  await expect(drawer.getByRole("button",{name:"返回老师列表"})).toHaveCount(0);
+  await expect(close).toBeInViewport({ratio:1});
+  expect(await share.or(close).evaluateAll(([action, dismiss]) =>
+    dismiss!.getBoundingClientRect().left - action!.getBoundingClientRect().right)).toBeGreaterThanOrEqual(4);
   await expect(drawer.getByRole("heading",{name:"教学背景"})).toBeVisible();
   await expect(drawer.getByRole("heading",{name:"教学方式"})).toBeVisible();
   await expect(drawer.getByText("初一至初三",{exact:true})).toBeVisible();
@@ -78,7 +84,7 @@ test("老师卡片展示教学方向，十位分页、失败重试及详情返�
     expect(await body.evaluate(el => el.scrollTop)).toBeGreaterThan(0);
     await expect(action).toBeInViewport({ratio:1});
   }
-  const reads=queries.length;await page.getByRole("button",{name:"返回老师列表",exact:true}).click();await expect(paging).toContainText("第 2 页");await expect(cards).toHaveCount(10);expect(queries.length).toBe(reads);expect(detailCalls).toEqual(["teacher-10"]);
+  const reads=queries.length;await close.click();await expect(cards.first().getByRole("button",{name:"查看老师：合成老师 11"})).toBeFocused();await expect(paging).toContainText("第 2 页");await expect(cards).toHaveCount(10);expect(queries.length).toBe(reads);expect(detailCalls).toEqual(["teacher-10"]);
   await page.getByRole("button",{name:"课外学习",exact:true}).click();
   await expect(paging).toContainText("第 1 页");
   expect(queries.at(-1)?.get("categoryCode")).toBe("EXTRACURRICULAR_STUDY");

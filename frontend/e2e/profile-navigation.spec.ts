@@ -1,3 +1,4 @@
+import { chooseAccountAction } from "./account-menu";
 import { sampleResume } from "./resume-fixture";
 import { test, expect } from "@playwright/test";
 import path from "node:path";
@@ -32,12 +33,13 @@ for (const identity of ["REQUESTER", "TUTOR"] as const) {
     });
     await page.goto("/?view=profile");
     const navigation = page.getByRole("navigation", { name: "主要任务" });
-    await expect(page.getByRole("banner").getByRole("button", { name: "本人资料", exact: true })).toHaveAttribute("aria-current", "page");
+    const profileTab = page.getByRole("navigation", { name: "个人资料栏目" }).getByRole("button", { name: "基本资料", exact: true });
+    await expect(profileTab).toHaveAttribute("aria-current", "page");
     await page.locator("#field-displayName").fill("修改后的展示名");
     await page.getByRole("button", { name: "保存资料", exact: true }).click();
     await expect(page.getByRole("alert")).toContainText("暂时无法保存");
     await expect(page.locator("#field-displayName")).toHaveValue("修改后的展示名");
-    await expect(page.getByRole("banner").getByRole("button", { name: "本人资料", exact: true })).toHaveAttribute("aria-current", "page");
+    await expect(profileTab).toHaveAttribute("aria-current", "page");
     failSave = false;
     await page.getByRole("button", { name: "保存资料", exact: true }).click();
     if(tutor) { await expect(page.getByRole("button",{name:"预览并公开",exact:true})).toBeEnabled(); } else {
@@ -51,7 +53,7 @@ for (const identity of ["REQUESTER", "TUTOR"] as const) {
     expect(await button.evaluate(el => parseFloat(getComputedStyle(el).fontSize))).toBeGreaterThanOrEqual(14);
     expect((await button.boundingBox())!.height).toBeGreaterThanOrEqual(44);
     await page.screenshot({ path: path.resolve(import.meta.dirname, `../../.tools/profile-navigation/${identity}-${testInfo.project.name}.png`), fullPage: true });
-    await page.getByRole("banner").getByRole("button", { name: "本人资料", exact: true }).click();
+    await chooseAccountAction(page, "个人资料");
     await expect(page.locator("#field-displayName")).toHaveValue("修改后的展示名");
     if (tutor) await expect(page.getByRole("button", { name: "预览并公开", exact: true })).toBeEnabled();
   });

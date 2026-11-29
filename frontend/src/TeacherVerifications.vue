@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import PolicyConsent from "./PolicyConsent.vue";
 import { computed, onMounted, reactive, ref } from "vue";
-import { ShieldCheck, RefreshCw } from "@lucide/vue";
+import { ShieldCheck } from "@lucide/vue";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { api, ApiFailure } from "./account-api";
@@ -69,7 +69,6 @@ onMounted(async () => {
   <section class="my-6 space-y-4 rounded-2xl border border-border bg-card p-4 shadow-sm sm:p-6" aria-label="本校学籍与资质认证">
     <header class="flex flex-wrap items-center justify-between gap-2">
       <h2 ref="heading" tabindex="-1" class="flex scroll-mt-32 items-center gap-2 text-xl font-bold"><ShieldCheck class="size-5 text-primary"/>本校学籍与资质认证</h2>
-      <Button type="button" variant="ghost" class="min-h-11 text-primary" :disabled="busy" @click="refresh"><RefreshCw/>刷新认证状态</Button>
     </header>
     <p class="rounded-xl bg-blue-50 px-4 py-3 text-[15px] font-medium text-blue-900">证件仅用于平台人工核验本校在读身份，绝不对外展示或泄露</p>
     <p class="text-sm text-secondary-foreground">请遮盖身份证号、住址等无关信息，保留核验所需的姓名、院校及在读信息或证书内容。</p>
@@ -92,7 +91,9 @@ onMounted(async () => {
         <a v-if="card.record?.proof_available" class="block py-2 text-sm font-semibold text-primary underline" :href="'/api/verifications/' + card.record.id + '/proof'">下载本人已提交材料</a>
       </article>
     </div>
-    <p v-if="error" role="alert" class="text-sm text-red-800">{{ error }}</p>
+    <div v-if="error" class="flex flex-wrap items-center justify-between gap-x-3 rounded-xl bg-red-50 px-4 py-2 text-sm text-red-800">
+      <p role="alert">{{ error }}</p><Button type="button" variant="ghost" class="min-h-11" :disabled="busy" @click="refresh">重试</Button>
+    </div>
     <p v-if="notice" role="status" class="text-sm text-primary">{{ notice }}</p>
   </section>
 </template>

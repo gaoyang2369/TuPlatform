@@ -4,7 +4,7 @@ import PolicyConsent from "./PolicyConsent.vue";
 import { computed, defineAsyncComponent, nextTick, onBeforeUnmount, onMounted, reactive, ref } from "vue";
 import { api, ApiFailure } from "./account-api.ts";
 import { motion, useReducedMotion } from "motion-v";
-import { ArrowLeftRight, BookOpen, Compass, ClipboardList, MessagesSquare, ShieldCheck, LogOut, GraduationCap, Mail, Users, Search } from "@lucide/vue";
+import { BookOpen, ChevronDown, Compass, ClipboardList, MessagesSquare, ShieldCheck, GraduationCap, Mail, Users, Search } from "@lucide/vue";
 import { Popover, PopoverTrigger, PopoverContent } from "@/components/ui/popover";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -50,6 +50,9 @@ const me = ref<Me | null>(null);
 const profile = ref<Profile | null>(null);
 const busy = ref(false);
 const booting = ref(true);
+const accountMenuOpen = ref(false);
+const accountMenuButton = ref<HTMLButtonElement>();
+let accountActionSelected = false;
 const notice = ref("");
 const error = ref("");
 const messageSequence = ref(0);
@@ -155,7 +158,6 @@ const isPublic = computed(() => profile.value?.teacher?.public === true);
 const accountName = computed(() => profile.value?.displayName || me.value?.account || "");
 const reduceMotion = useReducedMotion();
 const roleLabel = computed(() => isTutor.value ? "老师" : me.value?.businessIdentity === "REQUESTER" ? "需求方" : me.value?.operatorGranted ? "运营" : "未选身份");
-const switchLabel = computed(() => isTutor.value ? "切为需求方" : me.value?.businessIdentity === "REQUESTER" ? "切为老师" : "切换账号");
 const navItems = computed(() => [
   { view: "teachers", label: me.value ? "发现老师" : "找老师", icon: GraduationCap, show: !me.value || me.value.businessIdentity === "REQUESTER", go: showTeachers },
   { view: "public", label: "浏览需求", icon: Compass, show: !me.value || isTutor.value, go: showPublic },
@@ -171,6 +173,7 @@ const areaNames: Record<string, string> = { PS_PINGSHAN: "坪山", PS_KENGZI: "�
 function resetMessages() { messageSequence.value++; error.value = ""; notice.value = ""; fieldErrors.value = {}; }
 function clearPasswords() { credentials.password = ""; credentials.confirmation = ""; }
 function clearPrivate() {
+  accountMenuOpen.value = false;
   pendingReplies.value=null;pendingRead++;
   matchId.value=undefined;matchRequestId.value=undefined;
   me.value = null; profile.value = null; latest.value = null; identity.value = ""; identityConfirmed.value = false;
@@ -352,6 +355,17 @@ async function logout(destination: "home" | "login" = "home") {
   if (dirty.value && !window.confirm("当前修改尚未保存，退出会放弃这些输入。确定退出？")) return;
   await finish();
 }
+function chooseAccountAction(action: () => void) {
+  // Leave confirmations should return focus to the avatar, which stays in the page.
+  accountActionSelected = true;
+  accountMenuOpen.value = false;
+  accountMenuButton.value?.focus({ preventScroll: true });
+  action();
+}
+function onAccountMenuClose(event: Event) {
+  if (accountActionSelected) event.preventDefault();
+  accountActionSelected = false;
+}
 function showRequests() {
   if(screen.value!=="requests")leaveCurrent(()=>{resetMessages();navigate("requests");});
 }
@@ -446,19 +460,23 @@ onBeforeUnmount(() => { pendingRead++;clearInterval(pendingTimer);stopHistory?.(
             </button>
           </nav>
         </Teleport>
-        <div v-if="me" class="ml-auto flex shrink-0 items-center gap-2">
-          <button aria-label="本人资料" title="查看本人资料" :aria-current="['profile','contacts'].includes(screen)?'page':undefined" :disabled="busy||booting||!me.businessIdentity" @click="showProfile"
-            class="flex min-h-11 items-center gap-2 rounded-xl px-1 max-md:order-last max-md:min-w-11 max-md:justify-center text-left hover:bg-slate-50 focus-visible:outline-primary aria-[current=page]:bg-blue-50 sm:px-2">
-            <UserAvatar :url="me.avatar_url" :name="accountName" :color-key="me.id" class="size-9 rounded-full"/>
-            <span class="max-md:sr-only"><strong class="hidden max-w-32 truncate text-sm md:block">{{ accountName }}</strong><span class="block text-xs text-secondary-foreground">{{ roleLabel }}</span></span>
-          </button>
-          <Popover><PopoverTrigger as-child><Button variant="secondary" :aria-label="switchLabel === '切换账号' ? switchLabel : switchLabel + '（切换账号）'" title="切换账号" class="h-11 gap-1.5 rounded-full bg-slate-100 text-secondary-foreground" :disabled="busy||booting"><ArrowLeftRight/><span>{{ switchLabel }}</span></Button></PopoverTrigger>
-            <PopoverContent align="end" class="w-60 space-y-3 rounded-2xl">
-              <strong class="block text-sm [overflow-wrap:anywhere]">{{ accountName }}</strong>
-              <p class="text-sm text-secondary-foreground">当前身份为{{ roleLabel }}。可登录另一账号使用其业务身份。</p>
-              <a v-if="me.operatorGranted" href="/admin" class="flex min-h-11 items-center justify-center gap-2 rounded-xl bg-blue-50 font-semibold text-primary" @click.prevent="leaveCurrent(openAdmin)"><ShieldCheck class="size-4"/>管理后台</a>
-              <Button class="w-full" :disabled="busy" @click="logout('login')">退出并切换账号</Button>
-              <Button variant="ghost" class="w-full" :disabled="busy" @click="logout()"><LogOut/>退出登录</Button>
+        <div v-if="me" class="ml-auto min-w-0 md:shrink-0">
+          <Popover v-model:open="accountMenuOpen">
+            <PopoverTrigger as-child>
+              <button ref="accountMenuButton" type="button" :aria-label="`账号菜单：${accountName} · ${roleLabel}`" :disabled="busy||booting"
+                class="flex min-h-11 max-w-full items-center gap-2 rounded-xl px-2 text-left hover:bg-slate-100 aria-expanded:bg-slate-100 max-md:gap-1.5">
+                <UserAvatar :url="me.avatar_url" :name="accountName" :color-key="me.id" class="size-9 shrink-0 rounded-full"/>
+                <span class="min-w-0"><strong class="block max-w-32 truncate text-sm max-md:max-w-24">{{ accountName }}</strong><span class="block text-xs text-secondary-foreground">{{ roleLabel }}</span></span>
+                <ChevronDown class="size-4 shrink-0 text-muted-foreground" aria-hidden="true"/>
+              </button>
+            </PopoverTrigger>
+            <PopoverContent align="end" class="w-60 space-y-1 rounded-2xl p-2" @close-auto-focus="onAccountMenuClose">
+              <p class="truncate px-3 py-2 text-sm font-semibold" :title="`${accountName} · ${roleLabel}`">{{ accountName }} · {{ roleLabel }}</p>
+              <Button v-if="me.businessIdentity" variant="ghost" class="min-h-11 w-full justify-start px-3 aria-[current=page]:text-primary" :aria-current="screen==='profile'?'page':undefined" :disabled="busy" @click="chooseAccountAction(showProfile)">个人资料</Button>
+              <Button v-if="me.businessIdentity" variant="ghost" class="min-h-11 w-full justify-start px-3 aria-[current=page]:text-primary" :aria-current="screen==='contacts'?'page':undefined" :disabled="busy" @click="chooseAccountAction(showContacts)">私密联系方式</Button>
+              <Button v-if="me.operatorGranted" as-child variant="ghost" class="min-h-11 w-full justify-start px-3"><a href="/admin" @click.prevent="chooseAccountAction(()=>leaveCurrent(openAdmin))">管理后台</a></Button>
+              <Button variant="ghost" class="min-h-11 w-full justify-start px-3" :disabled="busy" @click="chooseAccountAction(()=>logout('login'))">切换账号</Button>
+              <Button variant="ghost" class="min-h-11 w-full justify-start px-3" :disabled="busy" @click="chooseAccountAction(()=>logout())">退出登录</Button>
             </PopoverContent>
           </Popover>
         </div>
@@ -613,7 +631,7 @@ onBeforeUnmount(() => { pendingRead++;clearInterval(pendingTimer);stopHistory?.(
       <button v-if="mobile && me?.operatorGranted && me.businessIdentity" type="button" :disabled="busy" class="min-h-11 text-primary" @click="showReview">需求审核</button>
     </footer>
 
-    <DiscoverySheet v-if="isTutor && screen==='profile'" :open="livePreview" title="老师资料" description="预览当前填写的公开资料" back-label="返回编辑" @close="livePreview=false" @restore-focus="$event.preventDefault(); previewButton?.focus()">
+    <DiscoverySheet v-if="isTutor && screen==='profile'" :open="livePreview" title="老师资料" description="预览当前填写的公开资料" @close="livePreview=false" @restore-focus="$event.preventDefault(); previewButton?.focus()">
       <template #actions><TeacherShareButton v-if="me && isPublic" :teacher-id="me.id"/></template>
       <div class="min-h-0 overflow-y-auto px-5 pb-8 sm:px-8"><TeacherSummary :teacher="previewTeacher" public-profile/></div>
     </DiscoverySheet>

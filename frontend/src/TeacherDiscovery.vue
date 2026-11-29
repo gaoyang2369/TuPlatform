@@ -30,7 +30,6 @@ const { filters, items, detail, selectedId, listBusy, listError, detailError, he
   fetchPage: teacherPage, readFilters: readTeacherFilters, filterQuery, failure,
   fetchDetail: id => api.request<PublicTeacher>("/teachers/" + encodeURIComponent(id)),
 });
-const backLabel = computed(() => selectedId.value && history.state?.fromPendingRequest ? "返回我的需求" : "返回老师列表");
 const groups = computed(() => [
   { key: "area" as const, label: "坪山街道", icon: MapPin, options: options.value.areaCodes.map(code => ({ code, label: (areaNames[code] || code) + "街道" })) },
   { key: "mode" as const, label: "授课方式", icon: Monitor, options: options.value.serviceModes.map(code => ({ code, label: modeNames[code] || code })) },
@@ -97,7 +96,7 @@ watch(() => detail.value?.id, id => { if (id) track("open_teacher_detail"); });
         </div>
       </div>
       <TransitionGroup v-else tag="div" name="results" class="grid grid-cols-1 gap-4 md:grid-cols-2 md:gap-6 lg:grid-cols-3">
-        <article v-for="t in items" :key="t.id" class="teacher-card group min-w-0 rounded-2xl border border-border bg-card p-4 shadow-sm transition md:p-6 motion-safe:hover:-translate-y-0.5 hover:shadow-lg motion-reduce:transition-none">
+        <article v-for="t in items" :key="t.id" class="teacher-card group relative isolate min-w-0 rounded-2xl border border-border bg-card p-4 shadow-sm transition hover:border-blue-200 hover:shadow-lg md:p-6 motion-safe:hover:-translate-y-0.5 motion-reduce:transition-none">
           <TeacherSummary :teacher="t" compact public-profile :open-disabled="listBusy" @open="open(t.id, $event)"/>
         </article>
       </TransitionGroup>
@@ -107,7 +106,7 @@ watch(() => detail.value?.id, id => { if (id) track("open_teacher_detail"); });
         <Button variant="outline" :disabled="listBusy || !nextCursor" @click="changePage(1)">下一页<ArrowRight/></Button>
       </nav>
     </section>
-    <DiscoverySheet :open="!!selectedId" title="老师资料" description="查看教学安排，合适时可直接邀请老师。" :back-label="backLabel" @close="close" @restore-focus="restoreFocus">
+    <DiscoverySheet :open="!!selectedId" title="老师资料" description="查看教学安排，合适时可直接邀请老师。" @close="close" @restore-focus="restoreFocus">
       <template #actions><TeacherShareButton v-if="detail" :key="detail.id" :teacher-id="detail.id"/></template>
       <MatchComposer v-if="detail" drawer :key="detail.id" :me="me" :teacher-id="detail.id" @matched="emit('matched',$event)" @expired="emit('expired')" @requests="emit('requests')" @profile="emit('profile')">
         <TeacherSummary :teacher="detail" public-profile/>

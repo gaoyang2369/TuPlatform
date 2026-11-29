@@ -37,7 +37,7 @@ async function load() {
   const latest = await api.request<ReviewPage>(reviewPath.value);
   if (latest.roundId !== props.match.roundId) {
     data.value = null;
-    throw new Error("这段联系已进入新轮次，请关闭弹窗并刷新撮合进度。");
+    throw new Error("这段联系已进入新轮次，请关闭弹窗并重新打开撮合详情。");
   }
   data.value = latest;
 }

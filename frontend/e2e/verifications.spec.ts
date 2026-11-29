@@ -26,13 +26,17 @@ test("老师提交和重提私有证件，运营核验，家长查看双徽章",
     await expect(card.getByText("邮箱已验证")).toBeVisible();
     await card.getByRole("button", {name:"查看老师"}).click();
     await expect(parent.getByRole("dialog")).toContainText("该老师已通过邮箱验证，学籍信息核验中；具体授课安排由双方协商确认。");
-    await parent.getByRole("button", {name:"返回老师列表"}).click();
+    await parent.getByRole("button", {name:"关闭"}).click();
 
+    await page.route("**/api/v1/verifications", route => route.fulfill({status:503,json:{message:"暂时无法读取认证"}}),{times:1});
     await page.goto("/?view=profile&section=verifications");
     await expect(page.getByRole("heading",{name:"本校学籍与资质认证"})).toBeFocused();
     const mine = page.getByRole("region", {name:"本校学籍与资质认证"});
+    await expect(mine.getByRole("alert")).toContainText("暂时无法读取认证");
+    await mine.getByRole("button",{name:"重试",exact:true}).click();
     const school = mine.getByRole("article").filter({has: page.getByRole("heading", {name:"本校学籍", exact:true})});
     await expect(school).toContainText("未提交");
+    await expect(mine.getByRole("button",{name:/重试|刷新认证状态/})).toHaveCount(0);
     const upload = async (label: string) => {
       await mine.getByLabel("选择" + label + "材料").setInputFiles(path.join(import.meta.dirname, "fixtures/resume.pdf"));
       if (label==="本校学籍") await school.getByRole("checkbox").check();
@@ -70,7 +74,7 @@ test("老师提交和重提私有证件，运营核验，家长查看双徽章",
     await row.getByLabel("驳回原因", {exact:false}).fill("请保留院校名称");
     await row.getByRole("button", {name:"驳回申请"}).click();
     await expect(queue.getByRole("status")).toContainText("已驳回");
-    await mine.getByRole("button", {name:"刷新认证状态"}).click();
+    await page.reload();
     await expect(school).toContainText("请保留院校名称");
     await upload("本校学籍");
     await expect(school).toContainText("审核中");
@@ -81,7 +85,7 @@ test("老师提交和重提私有证件，运营核验，家长查看双徽章",
       await submission(label).getByRole("button", {name:"确认核验通过"}).click();
       await expect(submission(label)).toHaveCount(0);
     }
-    await mine.getByRole("button", {name:"刷新认证状态"}).click();
+    await page.reload();
     await expect(mine.getByText("已核验", {exact:true})).toHaveCount(2);
     const approvedProof = (await school.getByRole("link").getAttribute("href"))!;
     await queue.getByRole("button", {name:"已核验", exact:true}).click();
@@ -89,7 +93,8 @@ test("老师提交和重提私有证件，运营核验，家长查看双徽章",
     await operator.getByRole("button", {name:"确认删除原图"}).click();
     await expect(submission("本校学籍")).toContainText("原件已停止提供");
     expect((await page.request.get(approvedProof)).status()).toBe(404);
-    await mine.getByRole("button", {name:"刷新认证状态"}).click();
+    await page.reload();
+    await expect(school).toContainText("已核验");
     await expect(school.getByRole("link")).toHaveCount(0);
     await parent.reload();
     await expect(card).toContainText("本校学籍已核验");
@@ -102,7 +107,7 @@ test("老师提交和重提私有证件，运营核验，家长查看双徽章",
     await expect(drawer.getByRole("link", {name: /证件|材料/})).toHaveCount(0);
     expect(await parent.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1)).toBe(true);
     expect((await parent.request.get(proof)).status()).toBe(404);
-    await parent.getByRole("button", {name:"返回老师列表"}).click();
+    await parent.getByRole("button", {name:"关闭"}).click();
     const study = parent.getByRole("button", {name:"年级与科目"});
     await study.click();
     await parent.getByLabel("年级", {exact:true}).fill("初二");

@@ -3,7 +3,6 @@ import UserAvatar from "./UserAvatar.vue";
 import TeacherRating from "./TeacherRating.vue";
 import { computed } from "vue";
 import { BadgeCheck, MapPin, Clock3, Info, BookOpen, GraduationCap, Monitor, ArrowRight, Sparkles, FileText } from "@lucide/vue";
-import { Button } from "@/components/ui/button";
 import { moneyText } from "./discovery-display";
 import { teachingIntroduction } from "./teacher-introduction";
 import type { PublicTeacher } from "./match-types";
@@ -114,7 +113,7 @@ const facts = computed(() => [
         <span v-for="code in teacher.serviceModes" :key="code" class="inline-flex items-center gap-1 rounded-full bg-slate-100 px-2.5 py-1 text-xs text-secondary-foreground"><Monitor class="size-3.5"/>{{ modeNames[code] || code }}</span>
       </div>
       <p class="flex items-start gap-2 text-sm text-secondary-foreground"><Clock3 class="mt-0.5 size-4 shrink-0 text-muted-foreground"/><span :class="compact ? 'line-clamp-2' : 'whitespace-pre-wrap'">{{ teacher.availabilityText || '时间可协商' }}</span></p>
-      <Button v-if="compact" variant="default" :disabled="openDisabled" class="mt-auto h-11 w-full justify-between rounded-xl bg-primary px-4 text-white transition-colors group-hover:bg-primary group-hover:text-white hover:bg-primary focus-visible:bg-primary focus-visible:text-white motion-reduce:transition-none" @click="emit('open', $event)">查看老师<ArrowRight aria-hidden="true"/></Button>
+      <button v-if="compact" type="button" :disabled="openDisabled" :aria-label="`查看老师：${teacher.displayName}`" class="card-open mt-auto self-end" @click="emit('open', $event)">查看老师<ArrowRight class="size-4" aria-hidden="true"/></button>
     </template>
   </div>
 </template>

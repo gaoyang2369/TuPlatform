@@ -1,3 +1,4 @@
+import { accountMenuTrigger, chooseAccountAction } from "./account-menu";
 import { expectMobileFit } from "./mobile-layout";
 import { sampleResume, fillResume } from "./resume-fixture";
 import {test,expect} from '@playwright/test';
@@ -20,8 +21,8 @@ async function write(page:Page,u:User,url:string,body:unknown,method='PUT',key=c
   return page.request.fetch('/api/v1'+url,{method,headers:{[csrf.headerName]:csrf.token,'X-Account-Id':u.id,'Idempotency-Key':key},data:body});
 }
 async function saveContacts(page:Page,phone:string,wechat:string){
-  await page.getByRole('banner').getByRole('button',{name:'本人资料',exact:true}).click();
-  await page.getByRole('button',{name:'私密联系方式',exact:true}).click();await expect(page.getByRole('heading',{name:'本人私密联系方式'})).toBeVisible();
+  await chooseAccountAction(page, "私密联系方式");
+  await expect(page.getByRole('heading',{name:'本人私密联系方式'})).toBeVisible();
   await page.getByLabel('手机号（选填，+86）').fill(phone);await page.getByLabel('微信号（选填）').fill(wechat);
   await page.getByRole('button',{name:'保存私密联系方式',exact:true}).click();await page.getByRole('button',{name:'确认保存',exact:true}).click();await expect(page.getByRole('status').filter({hasText:'私密联系方式已保存'})).toContainText('私密联系方式已保存');
 }
@@ -31,7 +32,7 @@ async function prepare(ownerPage:Page,tutorPage:Page,operatorPage:Page,ui=false)
   await ownerPage.locator('#field-displayName').fill('合成需求方');await ownerPage.getByRole('button',{name:'保存资料',exact:true}).click();await expect(ownerPage.locator('.feedback-toast').getByRole('status')).toContainText('资料已保存');
   await tutorPage.locator('#field-displayName').fill('合成绘画老师');await tutorPage.getByRole('checkbox',{name:'绘画',exact:true}).check();await tutorPage.getByRole('checkbox',{name:'线上',exact:true}).check();await tutorPage.locator('#field-introduction').fill('合成老师自述');
   await fillResume(tutorPage);
-  await tutorPage.getByRole('button',{name:'保存资料',exact:true}).click();await expect(tutorPage.locator('.feedback-toast').getByRole('status')).toContainText('资料已保存');await tutorPage.getByRole('banner').getByRole('button',{name:'本人资料',exact:true}).click();await tutorPage.getByRole('button',{name:'预览并公开'}).click();await tutorPage.getByRole('button',{name:'确认公开资料'}).click();await expect(tutorPage.getByText('资料已公开',{exact:true})).toBeVisible();
+  await tutorPage.getByRole('button',{name:'保存资料',exact:true}).click();await expect(tutorPage.locator('.feedback-toast').getByRole('status')).toContainText('资料已保存');await chooseAccountAction(tutorPage, "个人资料");await tutorPage.getByRole('button',{name:'预览并公开'}).click();await tutorPage.getByRole('button',{name:'确认公开资料'}).click();await expect(tutorPage.getByText('资料已公开',{exact:true})).toBeVisible();
   let request:string;
   if(ui){
     await ownerPage.getByRole('button',{name:'我的需求',exact:true}).click();await ownerPage.getByRole('button',{name:'新建需求草稿'}).click();
@@ -46,7 +47,7 @@ async function prepare(ownerPage:Page,tutorPage:Page,operatorPage:Page,ui=false)
     await expect(ownerPage.getByRole('dialog',{name:'老师资料'})).toContainText('合成绘画老师');
     await ownerPage.getByRole('button',{name:'邀请这位老师'}).click();
     await expect(ownerPage.getByRole('button',{name:'发送邀请',exact:true})).toBeEnabled();
-    await ownerPage.getByRole('button',{name:'返回我的需求',exact:true}).click();
+    await ownerPage.getByRole('dialog',{name:'老师资料'}).getByRole('button',{name:'关闭',exact:true}).click();
     await expect(ownerPage.getByRole('heading',{name:'我的需求',exact:true})).toBeVisible();
     request=(await(await ownerPage.request.get('/api/v1/me/requests')).json()).items[0].id;
     await operatorPage.getByRole('button',{name:'需求审核',exact:true}).click();await operatorPage.getByRole('button',{name:'核对提交',exact:true}).click();await operatorPage.getByRole('radio',{name:'通过审核并公开',exact:true}).check();await operatorPage.getByRole('button',{name:'核对并确认审核'}).click();await operatorPage.getByRole('button',{name:'确认通过并公开',exact:true}).click();await expect(operatorPage.getByRole("dialog", {name:"核对提交", exact:true}).getByText('已通过',{exact:true})).toBeVisible();
@@ -63,7 +64,11 @@ async function prepare(ownerPage:Page,tutorPage:Page,operatorPage:Page,ui=false)
 }
 async function progress(page:Page){await page.getByRole('button',{name:'撮合进度',exact:true}).click();await page.locator('.match-row').getByRole('button').click();}
 async function accept(page:Page){await page.getByRole('button',{name:'接受意向',exact:true}).click();await page.getByRole('dialog').getByRole('button',{name:'接受意向',exact:true}).click();await expect(page.locator('.match-detail .status-pill')).toHaveText('已互选');}
-async function refresh(page:Page){await page.getByRole('button',{name:'读取最新进度',exact:true}).click();}
+async function refresh(page:Page){
+  await page.reload();
+  const progress=page.locator('main > section').filter({has:page.getByRole('heading',{name:'撮合进度',exact:true})});
+  await expect(progress).toHaveAttribute('aria-busy','false');
+}
 async function agree(page:Page){await page.getByRole('button',{name:'同意交换联系方式',exact:true}).click();}
 async function stop(page:Page,cancel=false){await page.getByText('管理我的联系方式',{exact:true}).click();await page.getByRole('button',{name:'停止分享',exact:true}).click();await page.getByRole('dialog').getByRole('button',{name:cancel?'取消':'停止分享',exact:true}).click();}
 function hidden(g:Record<string,unknown>){expect(g.canViewContacts).toBe(false);expect(g).not.toHaveProperty('mySharedContacts');expect(g).not.toHaveProperty('otherSharedContacts');}
@@ -302,7 +307,7 @@ test('完整投递闭环：发布审核、接受后联系，停止分享可取�
       expect(json).toContain('坪山街道');
       expect(json).not.toMatch(/exact_address|locationText|合成私密花园/);
     }
-    await tp.getByRole('button',{name:'浏览需求',exact:true}).click();await tp.getByRole('button',{name:'查看需求',exact:true}).click();await tp.getByRole('button',{name:'发出意向',exact:true}).click();await tp.getByRole('button',{name:'确认投递',exact:true}).click();await expect(tp.locator('.match-detail .status-pill')).toHaveText('等待对方回应');
+    await tp.getByRole('button',{name:'浏览需求',exact:true}).click();await tp.getByRole('button',{name:'查看需求'}).click();await tp.getByRole('button',{name:'发出意向',exact:true}).click();await tp.getByRole('button',{name:'确认投递',exact:true}).click();await expect(tp.locator('.match-detail .status-pill')).toHaveText('等待对方回应');
     const matchId=new URL(tp.url()).searchParams.get("match");
     const detail=()=>tp.request.get("/api/v1/matches/"+matchId);
     expect(await (await detail()).text()).not.toMatch(/exact_address|合成私密花园/);
@@ -330,11 +335,11 @@ test('私密表单失败留输入、旧版核对与越权和换账号清理',asy
   const owner=user('REQUESTER'),outsider=user('REQUESTER');page.on('dialog',d=>d.accept());await login(page,owner);await saveContacts(page,'13800000001','owner_contact');
   const c=await(await page.request.get('/api/v1/me/contacts')).json();expect((await write(page,owner,'/me/contacts',{expectedVersion:c.version,phone:c.phone,wechat:'other_tab'})).ok()).toBeTruthy();
   await page.getByLabel('微信号（选填）').fill('preserved_input');await page.getByRole('button',{name:'保存私密联系方式',exact:true}).click();await page.getByRole('button',{name:'确认保存',exact:true}).click();await expect(page.getByRole('alert')).toContainText('已变化');await expect(page.getByLabel('微信号（选填）')).toHaveValue('preserved_input');
-  await page.getByRole('button',{name:'读取最新联系方式',exact:true}).click();await page.getByRole('button',{name:'已核对，保留输入',exact:true}).click();await page.getByRole('button',{name:'保存私密联系方式',exact:true}).click();await page.getByRole('button',{name:'确认保存',exact:true}).click();await expect(page.getByRole('status').filter({hasText:'私密联系方式已保存'})).toContainText('私密联系方式已保存');
+  await page.getByRole('button',{name:'读取最新内容',exact:true}).click();await page.getByRole('button',{name:'已核对，保留输入',exact:true}).click();await page.getByRole('button',{name:'保存私密联系方式',exact:true}).click();await page.getByRole('button',{name:'确认保存',exact:true}).click();await expect(page.getByRole('status').filter({hasText:'私密联系方式已保存'})).toContainText('私密联系方式已保存');
   await page.getByLabel('微信号（选填）').fill('invalid value');await page.getByRole('button',{name:'保存私密联系方式',exact:true}).click();await page.getByRole('button',{name:'确认保存',exact:true}).click();await expect(page.getByRole('alert')).toContainText('不含空格');await expect(page.getByLabel('微信号（选填）')).toHaveValue('invalid value');
   const ac=await browser.newContext({viewport:info.project.use.viewport});try{const visitor=await ac.newPage();await visitor.goto('/');expect((await visitor.request.get('/api/v1/me/contacts')).status()).toBe(401);}finally{await ac.close();}
-  const second=await context.newPage();try{await second.goto('/');await second.getByRole('button',{name:/切换账号/}).click();await second.getByRole('button',{name:'退出登录',exact:true}).click();await expect(second.getByRole('button',{name:'我想找老师',exact:true})).toBeVisible();await login(second,outsider);
-    await page.getByRole('button',{name:'读取最新联系方式',exact:true}).click();await expect(page.getByRole('heading',{name:'登录邻课'})).toBeVisible();expect(await page.locator('body').innerText()).not.toContain('preserved_input');
+  const second=await context.newPage();try{await second.goto('/');await accountMenuTrigger(second).click();await second.getByRole('button',{name:'退出登录',exact:true}).click();await expect(second.getByRole('button',{name:'我想找老师',exact:true})).toBeVisible();await login(second,outsider);
+    await page.getByRole('button',{name:'读取最新内容',exact:true}).click();await expect(page.getByRole('heading',{name:'登录邻课'})).toBeVisible();expect(await page.locator('body').innerText()).not.toContain('preserved_input');
     expect((await write(second,owner,'/me/contacts',{expectedVersion:0,phone:'13800000009',wechat:null})).status()).toBe(409);
     expect((await(await second.request.get('/api/v1/me/contacts')).json()).phone).toBeNull();
   }finally{await second.close();}

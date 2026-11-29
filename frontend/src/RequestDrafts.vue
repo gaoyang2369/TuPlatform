@@ -24,6 +24,16 @@ const items = ref<Saved[]>([]), nextCursor = ref<string | null>(null), current =
 const conflict = ref(false), step = ref(1), reached = ref(1);
 const errorSummary = ref<HTMLElement>();
 const stepHeading = ref<HTMLElement>();
+const heading = ref<HTMLElement>();
+const requestGrid = ref<HTMLElement>();
+let returnFocusId: string | undefined;
+watch(busy, loading => {
+  if (loading || returnFocusId === undefined) return;
+  const id = returnFocusId;
+  returnFocusId = undefined;
+  const trigger = id ? requestGrid.value?.querySelector<HTMLButtonElement>(`[data-request-open="${CSS.escape(id)}"]`) : undefined;
+  (trigger || heading.value)?.focus();
+}, { flush: "post" });
 const fieldErrors=ref<Record<string,string>>({});
 const fieldNames:Record<string,string>={title:"需求标题",categoryCode:"服务类别",audienceStageCode:"服务对象阶段",street:"公开街道",area_hint:"大致片区",exact_address:"具体地址",grade:"年级",subject:"科目",goal:"目标与现状",serviceMode:"服务方式",budgetMin:"预算下限",budgetMax:"预算上限",durationHours:"单次时长",frequency:"频率",availableSlots:"可约时段",availabilityPreference:"时间偏好",availabilityNote:"时间备注",expectedStartDate:"期望开始日期",tutorExpectations:"对老师的期待",displayName:"本人展示名",publisherDeclaration:"本次发布声明",expectedVersion:"保存版本"};
 const options = ref<Options>({ categories: [], streets: [], audienceStages: [], serviceModes: [] });
@@ -129,6 +139,11 @@ async function list(append=false) {
   options.value=config; items.value=append?[...items.value,...data.items]:data.items; nextCursor.value=data.nextCursor; view.value="list";
   updateQuery({ownedRequest:undefined}, true);
 }
+async function returnToList() {
+  const id = current.value?.id;
+  await list();
+  returnFocusId = id ?? "";
+}
 async function create() { await run(async()=>{
   if (new URLSearchParams(location.search).get("create") === "1") {
     options.value = await api.request<Options>("/publishing-options");
@@ -138,11 +153,14 @@ async function create() { await run(async()=>{
   load({id:"",status:"DRAFT",version:0,fields:{},lastSavedAt:"",retentionReminder:false,latestSubmission:null});
   step.value=1;reached.value=1;view.value="edit";
 }); }
-async function open(id: string, fromLink=false) { await run(async()=>{
-  if (fromLink) options.value = await api.request<Options>("/publishing-options");
-  const saved=await api.request<Saved>("/requests/"+encodeURIComponent(id));
-  load(saved);step.value=1;reached.value=2;view.value="edit";
-}); }
+async function open(id: string, fromLink=false) {
+  await run(async()=>{
+    if (fromLink) options.value = await api.request<Options>("/publishing-options");
+    const saved=await api.request<Saved>("/requests/"+encodeURIComponent(id));
+    load(saved);step.value=1;reached.value=2;view.value="edit";
+  });
+  if (!error.value && view.value === "edit") heading.value?.focus();
+}
 async function persist() {
   if(!current.value)throw new Error("请重新打开草稿。");
   if(conflict.value)throw new Error("请先读取并核对最新草稿，当前输入仍保留。");
@@ -258,25 +276,32 @@ defineExpose({requestLeave});
 <template>
   <section class="draft-page space-y-5 text-foreground [overflow-wrap:anywhere]" :class="view==='edit' && 'mx-auto max-w-4xl'">
     <header class="flex flex-wrap items-center justify-between gap-3">
-      <div><h1 class="text-3xl font-bold tracking-tight sm:text-[40px]">{{ view==='list'?'我的需求':current?.status==='DRAFT'?'填写需求草稿':'需求进度' }}</h1>
+      <div><h1 ref="heading" tabindex="-1" class="scroll-mt-24 text-3xl font-bold tracking-tight sm:text-[40px]">{{ view==='list'?'我的需求':current?.status==='DRAFT'?'填写需求草稿':'需求进度' }}</h1>
         <p class="mt-1 text-[15px] text-secondary-foreground">填写时会自动保存草稿，提交并通过审核后才会公开。</p></div>
       <Button v-if="view==='list'" class="h-11 rounded-xl" :disabled="busy" @click="create"><Plus/>新建需求草稿</Button>
-      <Button v-else variant="outline" :disabled="busy" @click="requestLeave(()=>list())">返回我的需求</Button>
+      <Button v-else variant="outline" :disabled="busy" @click="requestLeave(returnToList)">返回我的需求</Button>
     </header>
-    <div v-if="error" ref="errorSummary" tabindex="-1" class="message error scroll-mt-32" role="alert"><p>{{ error }}</p><ul v-if="Object.keys(fieldErrors).length"><li v-for="(value,name) in fieldErrors" :key="name" :id="'error-'+name"><Button type="button" variant="ghost" class="h-auto max-w-full whitespace-normal text-left" @click="focusField(String(name))">{{ fieldNames[name]||name }}：{{ value }} · 返回填写</Button></li></ul></div><FeedbackToast v-if="message" :key="feedbackId" :message="message" kind="success" />
+    <div v-if="error" ref="errorSummary" tabindex="-1" class="message error scroll-mt-32" role="alert"><p>{{ error }}</p><ul v-if="Object.keys(fieldErrors).length"><li v-for="(value,name) in fieldErrors" :key="name" :id="'error-'+name"><Button type="button" variant="ghost" class="h-auto max-w-full whitespace-normal text-left" @click="focusField(String(name))">{{ fieldNames[name]||name }}：{{ value }} · 返回填写</Button></li></ul>
+      <Button v-if="view==='edit' && current?.id && (current.status!=='DRAFT' || (step===3 && !conflict && !dirty))" variant="ghost" class="min-h-11" :disabled="busy" @click="refresh">{{ current.status==='DRAFT' ? '重新读取保存状态' : '重新读取进度' }}</Button>
+    </div><FeedbackToast v-if="message" :key="feedbackId" :message="message" kind="success" />
     <template v-if="view==='list'">
       <div v-if="!items.length && busy" role="status" class="grid gap-6 md:grid-cols-2"><span class="sr-only">正在读取需求…</span><Skeleton v-for="i in 2" :key="i" class="h-40 rounded-2xl"/></div>
       <div v-else-if="!items.length && !error" class="grid justify-items-center gap-3 rounded-2xl border border-border bg-card p-8 text-center"><FilePenLine class="size-7 text-muted-foreground"/><p>暂时没有已保存的需求，点击“新建需求草稿”开始填写。</p></div>
-      <div v-else class="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
-        <article v-for="item in items" :key="item.id" class="flex min-w-0 flex-col gap-4 rounded-2xl border border-border bg-card p-5 shadow-sm transition hover:shadow-lg motion-safe:hover:-translate-y-0.5 sm:p-6">
+      <div v-else ref="requestGrid" class="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
+        <article v-for="item in items" :key="item.id" class="group relative isolate flex min-w-0 flex-col gap-4 rounded-2xl border border-border bg-card p-5 shadow-sm transition hover:border-blue-200 hover:shadow-lg motion-safe:hover:-translate-y-0.5 motion-reduce:transition-none sm:p-6">
           <div class="flex items-center gap-2"><Badge variant="secondary" :class="statusColor(item.status)">{{ statusNames[item.status] || item.status }}</Badge><span v-if="item.status==='DRAFT'" class="text-xs text-muted-foreground">仅本人可见</span></div>
           <h2 class="text-xl font-bold">{{ item.fields.title || '未命名草稿' }}</h2>
           <p v-if="item.fields.goal" class="line-clamp-2 text-[15px] leading-6 text-secondary-foreground">{{ item.fields.goal }}</p>
           <p class="mt-auto flex items-center gap-2 text-xs text-muted-foreground"><Clock3 class="size-3.5"/>最近保存：{{ new Date(item.lastSavedAt).toLocaleString('zh-CN',{timeZone:'Asia/Shanghai'}) }}</p>
           <p v-if="item.retentionReminder" class="inline-warning">这份草稿长期未保存，7天内可能被清理；继续编辑并保存可保留。</p>
-          <div class="flex flex-wrap items-center gap-2"><Button variant="secondary" class="h-10 flex-1 justify-between rounded-xl" :disabled="busy" @click="open(item.id)">{{ item.status==='DRAFT'?'继续填写':'查看进度' }}<ArrowRight/></Button>
-            <Button v-if="item.status==='DRAFT' && !item.latestSubmission" variant="ghost" class="text-muted-foreground" :disabled="busy" @click="askDelete(item)">删除草稿</Button></div>
-          <RecommendedTeachers :disabled="busy" v-if="item.status==='PENDING_REVIEW'" :request-id="item.id" @open="emit('teacher',$event)" @expired="emit('expired')"/>
+          <RecommendedTeachers v-if="item.status==='PENDING_REVIEW'" class="relative z-10 pointer-events-none [&_button]:pointer-events-auto" :disabled="busy" :request-id="item.id" @open="emit('teacher',$event)" @expired="emit('expired')"/>
+          <div class="flex flex-wrap items-center gap-2">
+            <Button v-if="item.status==='DRAFT' && !item.latestSubmission" variant="ghost" class="relative z-10 text-muted-foreground" :disabled="busy" @click="askDelete(item)">删除草稿</Button>
+            <button type="button" class="card-open ml-auto" :disabled="busy" :data-request-open="item.id"
+              :aria-label="`${item.status==='DRAFT' ? '继续填写' : '查看进度'}：${item.fields.title || '未命名草稿'}`" @click="open(item.id)">
+              {{ item.status==='DRAFT' ? '继续填写' : '查看进度' }}<ArrowRight class="size-4" aria-hidden="true"/>
+            </button>
+          </div>
         </article>
       </div>
       <Button v-if="nextCursor" variant="secondary" :disabled="busy" @click="run(()=>list(true))">加载更多</Button><Button v-if="error" variant="secondary" :disabled="busy" @click="run(()=>list())">重新读取</Button>
@@ -290,7 +315,7 @@ defineExpose({requestLeave});
       <p v-if="current.latestSubmission?.reviewFeedback" class="message warning">驳回理由：{{ current.latestSubmission.reviewFeedback }}</p>
       <RequestSummary :fields="current.latestSubmission?.fields??current.fields" :display-name="current.latestSubmission?.publisherDisplayName" />
       <details v-if="current.latestSubmission"><summary>本次提交声明（仅本人及审核人员可见）</summary><p>{{ declarationNames[current.latestSubmission.publisherDeclaration] }}</p></details>
-      <div class="form-actions"><Button variant="secondary" :disabled="busy" @click="refresh">刷新进度</Button><Button v-if="current.latestSubmission" variant="secondary" :disabled="busy" @click="emit('matches',current.id)">查看候选与撮合</Button><Button v-if="['REJECTED','EXPIRED'].includes(current.status)" :disabled="busy" @click="revise">修改后重新提交</Button></div>
+      <div v-if="current.latestSubmission || ['REJECTED','EXPIRED'].includes(current.status)" class="form-actions"><Button v-if="current.latestSubmission" variant="secondary" :disabled="busy" @click="emit('matches',current.id)">查看候选与撮合</Button><Button v-if="['REJECTED','EXPIRED'].includes(current.status)" :disabled="busy" @click="revise">修改后重新提交</Button></div>
     </article>
     <template v-else-if="current">
       <details v-if="current.latestSubmission" class="form-card"><summary>上次提交及反馈</summary><p v-if="current.latestSubmission.reviewFeedback">驳回理由：{{ current.latestSubmission.reviewFeedback }}</p><RequestSummary :fields="current.latestSubmission.fields" :display-name="current.latestSubmission.publisherDisplayName" /><p>上次内容会保留，本次修改不会覆盖该提交。</p></details>
@@ -358,7 +383,7 @@ defineExpose({requestLeave});
             <p class="field-help">每次提交都需主动选择。该声明仅本人及审核人员可见。</p>
           </fieldset>
         </div>
-        <div class="draft-actions"><p class="save-state" role="status">{{ autoSaving?'正在自动保存…':dirty?'有尚未保存的修改':unsaved?'开始填写后自动保存':autoSavedAt?'已自动保存 · '+autoSavedAt:'当前为已保存内容' }}</p><div class="action-buttons"><Button v-if="step>1" type="button" variant="secondary" @click="step--">上一步</Button><Button v-if="step<3" type="submit" variant="secondary" :disabled="conflict">保存草稿</Button><template v-else><Button type="button" variant="secondary" @click="requestLeave(()=>list())">返回我的需求</Button><Button type="button" variant="ghost" @click="refresh">重新读取保存状态</Button></template><Button v-if="step<3" type="button" :disabled="conflict" @click="save(true)">{{ step===1?'保存并下一步':'保存并预览' }}</Button><Button v-else type="button" :disabled="!declaration||(!options.policiesAccepted&&!policiesAccepted)||dirty||conflict" @click="submit">确认提交审核</Button></div></div>
+        <div class="draft-actions"><p class="save-state" role="status">{{ autoSaving?'正在自动保存…':dirty?'有尚未保存的修改':unsaved?'开始填写后自动保存':autoSavedAt?'已自动保存 · '+autoSavedAt:'当前为已保存内容' }}</p><div class="action-buttons"><Button v-if="step>1" type="button" variant="secondary" @click="step--">上一步</Button><Button v-if="step<3" type="submit" variant="secondary" :disabled="conflict">保存草稿</Button><Button v-else type="button" variant="secondary" @click="requestLeave(returnToList)">返回我的需求</Button><Button v-if="step<3" type="button" :disabled="conflict" @click="save(true)">{{ step===1?'保存并下一步':'保存并预览' }}</Button><Button v-else type="button" :disabled="!declaration||(!options.policiesAccepted&&!policiesAccepted)||dirty||conflict" @click="submit">确认提交审核</Button></div></div>
       </fieldset></form>
     </template>
     <ConfirmDialog :open="confirmLeave" title="还有未保存的修改" cancel-text="继续编辑" confirm-text="保存并离开" :busy="busy" @cancel="confirmLeave=false" @confirm="leave(true)">

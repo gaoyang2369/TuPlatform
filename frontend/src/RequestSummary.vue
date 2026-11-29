@@ -1,7 +1,6 @@
 <script setup lang="ts">
 import { computed } from "vue";
 import { ArrowRight, BookOpen, CalendarClock, Clock3, MapPin, Monitor, Users, UserRound } from "@lucide/vue";
-import { Button } from "@/components/ui/button";
 import { moneyText, timeSummary } from "./discovery-display";
 import { categoryNames, areaNames, stageNames, modeNames, weekdayNames, minuteText } from "./request-display";
 const props = defineProps<{ fields: Record<string, unknown>; displayName?: string; compact?: boolean; openDisabled?: boolean; districtLabel?: string }>();
@@ -42,7 +41,7 @@ const facts = computed(() => {
 });
 </script>
 <template>
-  <article :class="['request-summary flex min-w-0 flex-col gap-4 text-foreground [overflow-wrap:anywhere]', compact && 'h-full']">
+  <article :class="['request-summary flex min-w-0 flex-col gap-4 text-foreground [overflow-wrap:anywhere]', compact && 'relative isolate h-full']">
     <div class="flex flex-wrap items-start justify-between gap-x-3 gap-y-2">
       <div class="min-w-28 flex-1 space-y-1">
         <span v-if="compact && category" class="text-xs font-semibold text-muted-foreground">{{ category }}</span>
@@ -61,7 +60,7 @@ const facts = computed(() => {
       </div>
       <p class="flex items-start gap-2 text-sm text-secondary-foreground"><CalendarClock class="mt-0.5 size-4 shrink-0"/>{{ timeSummary(fields) }}</p>
       <p v-if="displayName" class="mt-auto flex items-center gap-2 text-xs text-muted-foreground"><UserRound class="size-3.5"/>{{ displayName }}</p>
-      <Button variant="secondary" :disabled="openDisabled" class="h-11 w-full justify-between rounded-xl bg-slate-100 text-slate-900 group-hover:bg-primary group-hover:text-white hover:bg-primary focus-visible:bg-primary focus-visible:text-white motion-reduce:transition-none" @click="emit('open', $event)">查看需求<ArrowRight/></Button>
+      <button type="button" :disabled="openDisabled" :aria-label="`查看需求：${fields.title || '未填写标题'}`" class="card-open mt-auto self-end" @click="emit('open', $event)">查看需求<ArrowRight class="size-4" aria-hidden="true"/></button>
     </template>
     <template v-else>
       <div v-if="displayName" class="flex flex-wrap items-center gap-2 text-sm text-secondary-foreground"><span>发布者：{{ displayName }}</span><slot name="publisher-credit"/></div>

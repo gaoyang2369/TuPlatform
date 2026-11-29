@@ -4,7 +4,7 @@ import {api,ApiFailure} from "./account-api.ts";
 import type {Me} from "./account-api.ts";
 import {matchLabel, progressActions, type ProgressAction} from "./match-types.ts";
 import type {Match} from "./match-types.ts";
-import { ArrowLeft, ArrowRight, RefreshCw, MessagesSquare } from "@lucide/vue";
+import { ArrowLeft, ArrowRight, MessagesSquare } from "@lucide/vue";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -28,6 +28,8 @@ const orderedItems=computed(()=>[...items.value].sort((a,b)=>Number(b.waitingFor
 const busy=ref(false),error=ref(""),unknown=ref(false),conflict=ref(false),responseSaved=ref(false);
 const shared = ref(false);
 const selectedId = ref(props.initialId);
+const heading = ref<HTMLElement>();
+const matchGrid = ref<HTMLElement>();
 let pending:{path:string;body:unknown;key:string}|null=null;
 const confirmAction=ref(''),contacts=ref<Contacts|null>(null);
 const actionNames:Record<string,string>={accept:'接受意向',reject:'婉拒意向','withdraw-intent':'撤回意向',...Object.fromEntries(Object.entries(progressActions).map(([key,action])=>[key,action.label]))};
@@ -38,8 +40,8 @@ async function ask(action:string,event:MouseEvent){const trigger=event.currentTa
 async function run(action:()=>Promise<void>){if(busy.value)return;busy.value=true;error.value="";try{await action();}catch(e){error.value=e instanceof Error?e.message:"操作失败，请重试";if(e instanceof ApiFailure){if(e.status===401||e.code==="SESSION_CHANGED")emit("expired");if(e.status===409)conflict.value=true;}}finally{busy.value=false;}}
 async function list(append=false){const q=new URLSearchParams();if(state.value)q.set("state",state.value);if(props.requestId)q.set("requestId",props.requestId);if(append&&cursor.value)q.set("cursor",cursor.value);const result=await api.request<{items:Match[];nextCursor:string|null}>("/me/matches?"+q);items.value=append?[...items.value,...result.items]:result.items;cursor.value=result.nextCursor;}
 async function read(id:string){const current=await api.request<Match>("/matches/"+encodeURIComponent(id));detail.value=current;selectedId.value=id;pending=null;unknown.value=false;conflict.value=false;responseSaved.value=false;}
-async function open(id:string){if(busy.value)return;updateQuery({view:"matches",match:id});selectedId.value=id;shared.value=false;detail.value=null;await run(()=>read(id));window.scrollTo({top:0,behavior:"instant"});}
-async function refresh(){shared.value=false;detail.value=null;await run(async()=>{if(selectedId.value)await read(selectedId.value);else await list();});}
+async function open(id:string){if(busy.value)return;updateQuery({view:"matches",match:id});selectedId.value=id;shared.value=false;detail.value=null;await run(()=>read(id));heading.value?.focus({preventScroll:true});window.scrollTo({top:0,behavior:"instant"});}
+async function refresh(){if(busy.value)return;shared.value=false;detail.value=null;await run(async()=>{if(selectedId.value)await read(selectedId.value);else await list();});}
 async function respond(action:string){await run(async()=>{
   if(!pending){if(!detail.value||confirmAction.value!==action||(action==='accept'&&!contacts.value))return;pending={path:`/matches/${detail.value.id}/${action}`,body:{roundId:detail.value.roundId,expectedVersion:detail.value.version,...(action==='accept'?{contactExchange:{agree:true,expectedVersion:contacts.value!.version}}:{})},key:crypto.randomUUID()};}
   confirmAction.value='';contacts.value=null;
@@ -47,7 +49,14 @@ async function respond(action:string){await run(async()=>{
   try{const result=await api.request<Match>(pending.path,"POST",pending.body,pending.key);detail.value=result;responseSaved.value=true;await read(result.id);emit("changed");}
   catch(e){unknown.value=!(e instanceof ApiFailure)||e.status===0||e.status>=500||e.code==='INVALID_RESPONSE';if(!unknown.value)pending=null;throw e;}
 });}
-async function back(){updateQuery({match:undefined});selectedId.value=undefined;shared.value=false;detail.value=null;pending=null;unknown.value=false;conflict.value=false;await run(()=>list());}
+async function back(){
+  const id = selectedId.value;
+  updateQuery({match:undefined});selectedId.value=undefined;shared.value=false;detail.value=null;pending=null;unknown.value=false;conflict.value=false;
+  await run(()=>list());
+  await nextTick();
+  const trigger = id ? matchGrid.value?.querySelector<HTMLButtonElement>(`[data-match-open="${CSS.escape(id)}"]`) : undefined;
+  (trigger || heading.value)?.focus();
+}
 async function filter(value: string) {
   await run(async () => {
     const previous = state.value;
@@ -62,12 +71,15 @@ onMounted(async()=>{await refresh();await nextTick();restoreScroll();});
 <template>
 <section class="space-y-5 text-foreground [overflow-wrap:anywhere] sm:space-y-7" :class="selectedId && 'mx-auto max-w-4xl'" :aria-busy="busy">
   <header class="flex flex-wrap items-center justify-between gap-3">
-    <div class="space-y-1"><h1 class="text-3xl font-bold tracking-tight sm:text-[40px]">撮合进度</h1>
+    <div class="space-y-1"><h1 ref="heading" tabindex="-1" class="scroll-mt-24 text-3xl font-bold tracking-tight sm:text-[40px]">撮合进度</h1>
       <p class="text-[15px] text-secondary-foreground">{{ selectedId ? '查看回应，继续沟通。' : '查看收到和发出的意向，跟进每一次回应。' }}</p></div>
-    <div class="flex gap-2"><Button v-if="selectedId" variant="ghost" :disabled="busy" @click="back"><ArrowLeft/>返回列表</Button>
-      <Button variant="outline" aria-label="读取最新进度" :disabled="busy" @click="refresh"><RefreshCw/>{{ busy ? '更新中' : '刷新' }}</Button></div>
+    <Button v-if="selectedId" variant="ghost" :disabled="busy" @click="back"><ArrowLeft/>返回列表</Button>
   </header>
-  <p v-if="error" class="rounded-xl bg-red-50 p-4 text-sm text-red-800" role="alert">{{error}}</p><p v-if="unknown" class="rounded-xl bg-orange-50 p-4 text-sm text-orange-900">{{responseSaved?'回应已保存，最新进度暂未更新。':'上次结果尚未确认。'}}<Button variant="ghost" :disabled="busy" @click="respond('')">重试同一次回应</Button></p><p v-if="conflict" class="rounded-xl bg-orange-50 p-4 text-sm text-orange-900">进度或资料已变化，请刷新后重试。</p>
+  <div v-if="error || conflict" class="flex flex-wrap items-center justify-between gap-x-3 rounded-xl px-4 py-2 text-sm" :class="conflict ? 'bg-orange-50 text-orange-900' : 'bg-red-50 text-red-800'">
+    <div><p v-if="error" role="alert">{{ error }}</p><p v-if="conflict">进度或资料已变化，请重新读取后再试。</p></div>
+    <Button variant="ghost" class="min-h-11" :disabled="busy" @click="refresh">重新读取</Button>
+  </div>
+  <p v-if="unknown" class="rounded-xl bg-orange-50 p-4 text-sm text-orange-900">{{responseSaved?'回应已保存，最新进度暂未更新。':'上次结果尚未确认。'}}<Button variant="ghost" :disabled="busy" @click="respond('')">重试同一次回应</Button></p>
   <article v-if="detail" class="match-detail mx-auto max-w-4xl space-y-6 rounded-2xl border border-border bg-card p-5 shadow-sm sm:p-8">
     <div class="flex items-center gap-3"><UserAvatar :url="detail.avatar_url" :name="partner(detail)" class="size-11 rounded-xl text-xl"/><div><p class="text-sm text-muted-foreground">{{source(detail)}}</p><h2 class="text-xl font-bold">{{partner(detail)}}</h2></div><Badge variant="secondary" class="status-pill ml-auto" :class="detail.waitingForMe ? 'bg-orange-50 text-orange-800' : ''">{{matchLabel(detail)}}</Badge></div>
     <MatchStepper :state="detail.state" :shared="shared"/>
@@ -92,15 +104,20 @@ onMounted(async()=>{await refresh();await nextTick();restoreScroll();});
     <div v-else-if="!items.length && !error" class="grid justify-items-center gap-3 rounded-2xl border border-border bg-card p-8 text-center"><MessagesSquare class="size-7 text-muted-foreground"/>
       <p>{{state?'暂无此状态的联系记录':'还没有联系记录'}}</p><Button variant="secondary" @click="emit('browse')">{{me.businessIdentity==='TUTOR'?'去浏览需求':'去发现老师'}}<ArrowRight/></Button>
     </div>
-    <div class="grid gap-6 md:grid-cols-2">
-      <article v-for="m in orderedItems" :key="m.id" class="match-row grid content-between gap-5 rounded-2xl border border-border bg-card p-5 shadow-sm transition hover:shadow-lg motion-safe:hover:-translate-y-0.5 sm:p-6">
+    <div ref="matchGrid" class="grid gap-6 md:grid-cols-2">
+      <article v-for="m in orderedItems" :key="m.id" class="match-row group relative isolate grid content-between gap-5 rounded-2xl border border-border bg-card p-5 shadow-sm transition hover:border-blue-200 hover:shadow-lg motion-safe:hover:-translate-y-0.5 motion-reduce:transition-none sm:p-6">
         <div class="flex items-start gap-3"><UserAvatar :url="m.avatar_url" :name="partner(m)" class="size-11 rounded-xl text-xl"/>
           <div class="min-w-0 flex-1"><h2 class="text-xl font-bold">{{ partner(m) }}</h2><p class="text-sm text-secondary-foreground">{{ source(m) }}</p></div>
           <Badge variant="secondary" :class="m.waitingForMe && 'bg-orange-50 text-orange-800'">{{ matchLabel(m) }}</Badge>
         </div>
         <MatchStepper :state="m.state" :shared="m.contactsExchanged"/>
-        <MatchReviews v-if="m.state==='completed' || m.hasPastReviews" :key="m.roundId" :match="m" @expired="emit('expired')"/>
-        <Button :variant="m.waitingForMe ? 'default' : 'secondary'" class="h-10 justify-between rounded-xl" :disabled="busy" :aria-label="`查看${partner(m)}的撮合进度`" @click="open(m.id)">{{ m.waitingForMe ? '去回应' : m.state==='MUTUAL' ? '去联系' : '查看' }}<ArrowRight/></Button>
+        <div v-if="m.state==='completed' || m.hasPastReviews" class="contents [&>button]:relative [&>button]:z-10 [&>button]:justify-self-start">
+          <MatchReviews :key="m.roundId" :match="m" @expired="emit('expired')"/>
+        </div>
+        <button type="button" class="card-open justify-self-end" :class="m.waitingForMe && 'enabled:text-primary'" :disabled="busy" :data-match-open="m.id"
+          :aria-label="`${m.waitingForMe ? '去回应' : m.state==='MUTUAL' ? '去联系' : '查看详情'}：${partner(m)}的撮合进度`" @click="open(m.id)">
+          {{ m.waitingForMe ? '去回应' : m.state==='MUTUAL' ? '去联系' : '查看详情' }}<ArrowRight class="size-4" aria-hidden="true"/>
+        </button>
       </article>
     </div>
     <Button v-if="cursor" variant="secondary" :disabled="busy" @click="run(()=>list(true))">加载更多进度</Button>

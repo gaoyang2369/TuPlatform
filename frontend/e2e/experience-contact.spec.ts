@@ -12,6 +12,7 @@ async function fixture(page:Page){
     if(p==='/auth/csrf')return route.fulfill({json:{token:'csrf',headerName:'X-XSRF-TOKEN'}});
     if(p==='/me/matches')return route.fulfill({json:{items:state.empty||url.searchParams.get('state')==='REJECTED'?[]:[match,{...match,id:'other',waitingForMe:false,canAccept:false,canReject:false}],nextCursor:null}});
     if(p==='/matches/waiting')return route.fulfill(state.failRead?{status:503,json:{message:'暂时无法读取'}}:{json:match});
+    if(p==='/matches/waiting/reviews')return route.fulfill({json:{roundId:match.roundId,canSubmit:false,form:{dimensions:[],tags:[]},reviews:[]}});
     if(p==='/matches/waiting/accept'){
       state.writes.push({body:req.postDataJSON(),key:req.headers()['idempotency-key']});expect(req.postDataJSON().contactExchange).toEqual({agree:true,expectedVersion:1});
       if(state.failAccept)return route.fulfill({status:503,json:{message:'发送结果暂未确认'}});
@@ -31,8 +32,26 @@ test('列表紧凑、筛选即生效，详情默认收起长资料',async({page}
   await fixture(page);await page.goto('/?view=matches');await expect(page.locator('.reply-count')).toHaveText('1 条待你回应');await expect(page.locator('.match-row').first()).toContainText('等待我回应');
   const row=(await page.locator('.match-row').first().boundingBox())!;expect(row.y+row.height).toBeLessThan(page.viewportSize()!.height);await shot(page,'list',info.project.name);
   await page.getByRole('button',{name:'已拒绝',exact:true}).click();await expect(page.getByText('暂无此状态的联系记录')).toBeVisible();await expect(page).toHaveURL(/state=REJECTED/);
-  await page.getByRole('button',{name:'全部',exact:true}).click();await page.locator('.match-row').first().getByRole('button').click();await expect(page.locator('.teacher-summary')).not.toBeVisible();await expect(page.locator('.invitation-summary')).toContainText('想了解周末的水彩课');await shot(page,'waiting',info.project.name);
+  await page.getByRole('button',{name:'全部',exact:true}).click();
+  const first=page.locator('.match-row').first(),open=first.getByRole('button',{name:/^去回应：/});
+  await first.click({position:{x:20,y:20}});
+  await expect(page.locator('.invitation-summary')).toContainText('想了解周末的水彩课');
+  await page.getByRole('button',{name:'返回列表'}).click();await expect(open).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect(page.locator('.invitation-summary')).toContainText('想了解周末的水彩课');
+  await expect(page.locator('.teacher-summary')).not.toBeVisible();await shot(page,'waiting',info.project.name);
   await page.getByText('查看发起时的老师资料',{exact:true}).click();await expect(page.locator('.teacher-summary')).toBeVisible();expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+});
+test('卡片中的互评按钮独立打开弹窗，关闭后焦点回到互评按钮',async({page})=>{
+  const {match}=await fixture(page);
+  Object.assign(match,{state:'completed',waitingForMe:false,canAccept:false,canReject:false,reviewsPublished:true});
+  await page.goto('/?view=matches');
+  const review=page.locator('.match-row').first().getByRole('button',{name:'查看互评',exact:true});
+  await review.click();
+  await expect(page.getByRole('dialog',{name:'合作互评'})).toBeVisible();
+  await expect(page).not.toHaveURL(/match=/);
+  await page.keyboard.press('Escape');
+  await expect(review).toBeFocused();
 });
 test('接受弹窗居中配色一致，取消不写入，接受后主动查看联系方式',async({page},info)=>{
   const state=await fixture(page);let native=0;page.on('dialog',async d=>{native++;await d.dismiss();});await page.goto('/?view=matches&match=waiting');const accept=page.getByRole('button',{name:'接受意向',exact:true});await accept.click();const dialog=page.getByRole('dialog');await expect(dialog).toBeVisible();
@@ -43,7 +62,10 @@ test('接受弹窗居中配色一致，取消不写入，接受后主动查看�
 test('旧记录一次确认，缺少联系方式有补充入口，失败和空列表可恢复',async({page})=>{
   const state=await fixture(page);Object.assign(state.match,{state:'MUTUAL',canAccept:false,canReject:false,waitingForMe:false});state.emptyContacts=true;await page.goto('/?view=matches&match=waiting');await expect(page.getByRole('button',{name:'填写联系方式',exact:true})).toBeVisible();expect(state.writes).toHaveLength(0);
   state.emptyContacts=false;await page.reload();await expect(page.getByRole('button',{name:'同意交换联系方式'})).toBeVisible();await expect(page.getByRole('checkbox')).toHaveCount(0);await page.getByRole('button',{name:'同意交换联系方式'}).click();await reveal(page);await expect(page.getByTestId('shared-contacts')).toContainText('other_demo_wechat');
-  state.failRead=true;await page.getByRole('button',{name:'读取最新进度'}).click();await expect(page.getByRole('alert')).toContainText('暂时无法读取');state.failRead=false;await page.getByRole('button',{name:'读取最新进度'}).click();await reveal(page);await expect(page.getByTestId('shared-contacts')).toBeVisible();state.empty=true;await page.getByRole('button',{name:'返回列表'}).click();await expect(page.getByText('还没有联系记录')).toBeVisible();
+  const retry=page.getByRole('button',{name:'重新读取',exact:true});await expect(retry).toHaveCount(0);
+  state.failRead=true;await page.reload();await expect(page.getByRole('alert')).toContainText('暂时无法读取');
+  state.failRead=false;await retry.click();await reveal(page);await expect(page.getByTestId('shared-contacts')).toBeVisible();await expect(retry).toHaveCount(0);
+  state.empty=true;await page.getByRole('button',{name:'返回列表'}).click();await expect(page.getByText('还没有联系记录')).toBeVisible();
 });
 test('回应失败保留同一凭据重试，不再次弹窗',async({page})=>{
   const state=await fixture(page);state.failAccept=true;let release!:()=>void;const hold=new Promise<void>(resolve=>release=resolve);await page.route('**/api/v1/matches/waiting',async route=>{await hold;await route.fallback();});await page.goto('/?view=matches&match=waiting');await expect(page.getByText('正在读取联系记录…',{exact:true})).toBeVisible();release();await page.getByRole('button',{name:'接受意向',exact:true}).click();await page.getByRole('dialog').getByRole('button',{name:'接受意向',exact:true}).click();await expect(page.getByRole('button',{name:'重试同一次回应'})).toBeVisible();await expect(page.getByRole('dialog')).not.toBeVisible();state.failAccept=false;await page.getByRole('button',{name:'重试同一次回应'}).click();await reveal(page);await expect(page.getByTestId('shared-contacts')).toBeVisible();expect(state.writes).toHaveLength(2);expect(state.writes[0]).toEqual(state.writes[1]);

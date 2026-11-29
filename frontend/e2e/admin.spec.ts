@@ -1,3 +1,4 @@
+import { accountMenuTrigger } from "./account-menu";
 import { expect, test } from "@playwright/test";
 import { cleanActors, login } from "./browser-accounts";
 
@@ -46,7 +47,7 @@ test("用户菜单进入后台，按邮箱查找用户并冻结和解冻", async
   expect(upload.ok()).toBe(true);
   await login(page.request, "OPERATOR");
   await page.goto("/");
-  await page.getByRole("button", {name:/切换账号/}).click();
+  await accountMenuTrigger(page).click();
   await page.getByRole("link", {name:"管理后台"}).click();
   await expect(page).toHaveURL(/\/admin$/);
   const funnel=page.getByRole("region",{name:"转化漏斗"});

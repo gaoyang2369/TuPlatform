@@ -1,3 +1,4 @@
+import { accountMenuTrigger, chooseAccountAction } from "./account-menu";
 import { fillResume } from "./resume-fixture";
 import { test, expect } from "@playwright/test";
 import type { Page } from "@playwright/test";
@@ -64,7 +65,7 @@ test("验证链接只检查，跨浏览器核对密码后登录、确认身份�
   await expect(page.locator(".feedback-toast").getByRole("status")).toHaveText("资料已保存。");
   await expect(page.getByRole("heading", { name: "发现老师", exact: true })).toBeVisible();
   await page.reload();
-  await page.getByRole("button",{name:"本人资料",exact:true}).click();
+  await chooseAccountAction(page, "个人资料");
   await expect(page.locator("#field-displayName")).toHaveValue("合成需求方");
   await expectNoHorizontalOverflow(page);
 });
@@ -82,7 +83,9 @@ test("老师保存、主动公开、冲突留输入、网络失败恢复及停�
   const preview = page.getByRole("dialog", { name: "老师资料" });
   await expect(preview).toContainText("设计学院 · 大三");
   await expect(preview).toContainText("能独立调出所需色彩");
-  await preview.getByRole("button", { name: "返回编辑" }).click();
+  await expect(preview.getByRole("button", { name: "返回编辑" })).toHaveCount(0);
+  await preview.getByRole("button", { name: "关闭", exact: true }).click();
+  await expect(page.getByRole("button", { name: "预览家长看到的样子" })).toBeFocused();
   await page.getByLabel("选择 PDF（最大 5 MB）").setInputFiles(path.join(root, "frontend/e2e/fixtures/resume.pdf"));
   await expect(page.getByRole("link", { name: "resume.pdf" })).toBeVisible();
   await page.getByRole("checkbox", { name: "绘画", exact: true }).check();
@@ -92,7 +95,7 @@ test("老师保存、主动公开、冲突留输入、网络失败恢复及停�
   await page.getByRole("button", { name: "保存资料", exact: true }).click();
   await expect(page.locator(".feedback-toast").getByRole("status")).toContainText("资料已保存");
   await expect(page.getByRole("heading", { name: "让合适的人认识你", exact: true })).toBeVisible();
-  await page.getByRole("banner").getByRole("button", { name: "本人资料", exact: true }).click();
+  await chooseAccountAction(page, "个人资料");
   await expect(page.getByText("仅本人可见", { exact: true })).toBeVisible();
   await page.getByRole("button", { name: "预览并公开" }).click();
   await expect(page.getByRole("dialog")).toBeVisible();
@@ -139,7 +142,7 @@ test("老师保存、主动公开、冲突留输入、网络失败恢复及停�
   await expect(page.locator("#field-displayName")).toHaveValue("当前页面保留输入");
   await page.getByRole("button", { name: "保存并更新公开资料" }).click();
   await expect(page.locator(".feedback-toast").getByRole("status")).toHaveText("资料已保存并更新公开展示。");
-  await page.getByRole("banner").getByRole("button", { name: "本人资料", exact: true }).click();
+  await chooseAccountAction(page, "个人资料");
   await page.getByRole("button", { name: "停止公开", exact: true }).click();
   await page.getByRole("button", { name: "继续公开", exact: true }).click();
   await expect(page.getByText("资料已公开", { exact: true })).toBeVisible();
@@ -166,7 +169,7 @@ test("重置密码撤销旧浏览器会话，退出后不显示上一账号资�
     await expect(page.locator("#field-displayName")).toHaveCount(0);
     await login(page, { ...actor, password: newPassword });
     await expect(page.locator("#field-displayName")).toBeVisible();
-    await page.getByRole("button", { name: /切换账号/ }).click();
+    await accountMenuTrigger(page).click();
     await page.getByRole("button", { name: "退出登录", exact: true }).click();
     await expect(page.getByRole("button", { name: "我想找老师", exact:true })).toBeVisible();
     await expect(page.locator("#field-displayName")).toHaveCount(0);

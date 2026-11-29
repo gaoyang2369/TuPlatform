@@ -1,3 +1,4 @@
+import { chooseAccountAction } from "./account-menu";
 import { test, expect } from "@playwright/test";
 import type { Page } from "@playwright/test";
 import { execFileSync } from "node:child_process";
@@ -96,7 +97,7 @@ test("未保存离开的继续、放弃、保存选项有效",async({page})=>{
   await page.getByRole("button",{name:"返回我的需求",exact:true}).click();await page.getByRole("button",{name:"放弃修改并离开"}).click();
   await expect(page.getByRole("heading",{name:"未命名草稿"})).toHaveCount(0);await page.getByRole("button",{name:"新建需求草稿"}).click();
   await expect(page.getByLabel("需求标题",{exact:false})).toHaveValue("");await page.getByLabel("需求标题",{exact:false}).fill("保存并离开的标题");
-  await page.getByRole("button",{name:"本人资料",exact:true}).click();await page.getByRole("button",{name:"保存并离开"}).click();
+  await chooseAccountAction(page, "个人资料");await page.getByRole("button",{name:"保存并离开"}).click();
   await expect(page.getByRole("heading",{name:"本人基本资料",exact:true})).toBeVisible();
   await page.getByRole("button",{name:"我的需求",exact:true}).click();await expect(page.getByRole("heading",{name:"保存并离开的标题"})).toBeVisible();
 });

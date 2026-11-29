@@ -33,6 +33,11 @@
   @apply block min-h-11 w-full min-w-0 rounded-xl border border-border bg-card px-3 py-2 text-base font-normal text-foreground placeholder:text-muted-foreground focus-visible:outline-2 focus-visible:outline-primary disabled:bg-slate-50 aria-invalid:border-red-500;
 }
 
+/* Place inside a positioned card. Independent controls sit above the overlay. */
+@utility card-open {
+  @apply inline-flex min-h-11 items-center gap-1.5 rounded-md text-sm font-semibold text-secondary-foreground after:absolute after:inset-0 after:rounded-2xl enabled:group-hover:text-primary focus-visible:text-primary disabled:text-muted-foreground disabled:after:pointer-events-none;
+}
+
 @layer base {
   body { @apply bg-background text-foreground antialiased; font-family: "Noto Sans SC", "Microsoft YaHei", "PingFang SC", system-ui, sans-serif; }
   button:not(:disabled), summary { cursor: pointer; }

@@ -25,7 +25,7 @@ watch([()=>props.id,retry],async ([id],_,cleanup)=>{
 </script>
 <template>
   <section><h1 class="text-3xl font-bold">发现老师</h1>
-    <DiscoverySheet open title="老师资料" description="查看老师的公开教学资料与可约时段" back-label="返回首页" @close="emit('close')">
+    <DiscoverySheet open title="老师资料" description="查看老师的公开教学资料与可约时段" @close="emit('close')">
       <template #actions><TeacherShareButton v-if="teacher" :teacher-id="teacher.id"/></template>
       <div v-if="teacher" class="min-h-0 flex-1 overflow-y-auto px-5 pb-6 sm:px-8"><TeacherSummary :teacher="teacher" public-profile/></div>
       <div v-else-if="error" role="alert" class="mx-5 space-y-3 rounded-xl bg-slate-50 p-4"><p>{{ error }}</p><Button variant="outline" @click="retry++">重新读取</Button></div>

@@ -1,9 +1,10 @@
+import { accountMenuTrigger } from "./account-menu";
 import { expectMobileFit } from "./mobile-layout";
 import { test,expect } from "@playwright/test";
 import path from "node:path";
 
 for(const identity of ["REQUESTER","TUTOR"] as const) {
-  test(identity+" 通过昵称进入资料，联系方式在资料内且离开保护仍生效",async({page},info)=>{
+  test(identity+" 通过唯一头像菜单进入资料和联系方式，离开保护仍生效",async({page},info)=>{
     let contactWrites=0;
     await page.route("**/api/v1/**",async route=>{
       const endpoint=new URL(route.request().url()).pathname.replace("/api/v1","");
@@ -16,18 +17,39 @@ for(const identity of ["REQUESTER","TUTOR"] as const) {
       return route.fulfill({status:404,json:{message:"Unexpected test endpoint"}});
     });
     await page.goto("/");
-    const nav=page.getByRole("navigation",{name:"主要任务"}),entry=page.getByRole("banner").getByRole("button",{name:"本人资料",exact:true});
-    await expect(entry).toContainText("昵称示例");await expect(nav.getByRole("button",{name:"本人资料",exact:true})).toHaveCount(0);await expect(nav.getByRole("button",{name:"私密联系方式",exact:true})).toHaveCount(0);
+    const nav=page.getByRole("navigation",{name:"主要任务"}),entry=accountMenuTrigger(page);
+    const roleLabel=identity==="REQUESTER"?"需求方":"老师";
+    const menu=page.getByRole("dialog",{name:/^账号菜单：/});
+    await expect(entry).toHaveAccessibleName("账号菜单：昵称示例 · "+roleLabel);
+    await expect(page.getByRole("banner").getByRole("button",{name:/切为|切换账号|本人资料/})).toHaveCount(0);
+    expect((await entry.boundingBox())!.height).toBeGreaterThanOrEqual(44);
     const target=identity==='REQUESTER'?'发现老师':'浏览需求',hidden=identity==='REQUESTER'?'浏览需求':'发现老师';
     await expect(nav.getByRole("button",{name:hidden,exact:true})).toHaveCount(0);await nav.getByRole("button",{name:target,exact:true}).click();await expect(page.getByRole("heading",{name:target,exact:true})).toBeVisible();
-    await entry.click();await expect(page.locator("#field-displayName")).toHaveValue("昵称示例");
+    await entry.focus();await page.keyboard.press("Enter");
+    await expect(menu).toContainText("昵称示例 · "+roleLabel);
+    await expect(menu.getByRole("link",{name:"管理后台"})).toHaveCount(0);
+    await expect(menu.getByRole("button",{name:"个人资料",exact:true})).toBeFocused();
+    await page.keyboard.press("Tab");
+    await expect(menu.getByRole("button",{name:"私密联系方式",exact:true})).toBeFocused();
+    await page.keyboard.press("Escape");
+    await expect(entry).toBeFocused();
+    await entry.click();await menu.getByRole("button",{name:"个人资料",exact:true}).click();
+    await expect(menu).not.toBeVisible();await expect(page.locator("#field-displayName")).toHaveValue("昵称示例");
     await expectMobileFit(page);
-    const tabs=page.getByRole("navigation",{name:"个人资料栏目"});await tabs.getByRole("button",{name:"私密联系方式",exact:true}).click();
-    await expect(page.getByRole("heading",{name:"本人私密联系方式",exact:true})).toBeVisible();await expect(entry).toHaveAttribute("aria-current","page");
+    await entry.click();await menu.getByRole("button",{name:"私密联系方式",exact:true}).click();
+    await expect(menu).not.toBeVisible();
+    await expect(page.getByRole("heading",{name:"本人私密联系方式",exact:true})).toBeVisible();
     await page.screenshot({path:path.resolve(import.meta.dirname,"../../.tools/navigation-filters/contacts-"+identity+"-"+info.project.name+".png"),fullPage:true});
     await page.locator("#contact-phone").fill("13800000000");await nav.getByRole("button",{name:target,exact:true}).click();await page.getByRole("dialog").getByRole("button",{name:"取消",exact:true}).click();
     await expect(page.locator("#contact-phone")).toHaveValue("13800000000");
-    await entry.click();await page.getByRole("button",{name:"放弃并离开",exact:true}).click();await expect(page.locator("#field-displayName")).toBeVisible();await expect(page.locator("#contact-phone")).toHaveCount(0);
+    const leaveDialog=page.getByRole("dialog",{name:"放弃尚未保存的修改？"});
+    await entry.click();await menu.getByRole("button",{name:"个人资料",exact:true}).click();
+    await expect(leaveDialog.getByRole("button",{name:"取消",exact:true})).toBeFocused();
+    await page.keyboard.press("Escape");await expect(entry).toBeFocused();
+    await expect(page.locator("#contact-phone")).toHaveValue("13800000000");
+    await entry.click();await menu.getByRole("button",{name:"个人资料",exact:true}).click();
+    await leaveDialog.getByRole("button",{name:"放弃并离开",exact:true}).click();
+    await expect(page.locator("#field-displayName")).toBeVisible();await expect(page.locator("#contact-phone")).toHaveCount(0);
     expect(contactWrites).toBe(0);expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true);
   });
 }
@@ -54,10 +76,16 @@ test("浏览列表每页10条、组合筛选与详情返回保留页码",async({
   await paging.getByRole("button",{name:"下一页"}).click();await expect(paging).toContainText("第 2 页");await expect(cards.first()).toContainText("分页需求 11");await expect(page.getByRole("heading",{name:"分页需求 01",exact:true})).toHaveCount(0);
   await paging.getByRole("button",{name:"下一页"}).click();await expect(cards).toHaveCount(3);await expect(paging).toContainText("第 3 页");await expect(paging.getByRole("button",{name:"下一页"})).toBeDisabled();
   await paging.getByRole("button",{name:"上一页"}).click();await expect(cards).toHaveCount(10);
-  await cards.first().getByRole("button",{name:"查看需求"}).click();await expect(page.getByRole("button",{name:"返回需求列表",exact:true})).toHaveCount(1);
-  await page.getByRole("button",{name:"刷新需求",exact:true}).click();await expect(page.getByRole("heading",{name:"分页需求 11",exact:true})).toBeVisible();
-  await page.getByRole("button",{name:"返回需求列表",exact:true}).click();await expect(paging).toContainText("第 2 页");await expect(cards.first()).toContainText("分页需求 11");
-  await expect(page.getByRole("button",{name:"返回需求列表",exact:true})).toHaveCount(0);
+  await page.route("**/api/v1/public/requests/request-10", route => route.fulfill({status:503,json:{message:"暂时无法读取需求"}}),{times:1});
+  await cards.first().click({position:{x:20,y:20}});
+  const drawer=page.getByRole("dialog",{name:"需求详情"});
+  await expect(drawer.getByRole("alert")).toContainText("暂时无法读取需求");
+  await drawer.getByRole("button",{name:"重新读取",exact:true}).click();
+  await expect(drawer.getByRole("heading",{name:"分页需求 11",exact:true})).toBeVisible();
+  await expect(drawer.getByRole("button",{name:/返回需求列表|刷新需求|重新读取/})).toHaveCount(0);
+  await drawer.getByRole("button",{name:"关闭",exact:true}).click();
+  await expect(drawer).not.toBeVisible();await expect(paging).toContainText("第 2 页");
+  await expect(cards.first().getByRole("button",{name:"查看需求：分页需求 11",exact:true})).toBeFocused();
   await page.getByRole("button",{name:"区域",exact:true}).click();
   await page.getByRole("checkbox",{name:"坪山区",exact:true}).check();
   await page.keyboard.press("Escape");

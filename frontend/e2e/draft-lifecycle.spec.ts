@@ -65,8 +65,13 @@ test("首次保存响应丢失后重试使用同一份草稿并保留后续修�
 
 test("未提交草稿删除需确认，取消不删除，失败可重试且已提交需求无删除入口",async({page})=>{
   const state=await setup(page,[draft("00000000-0000-4000-8000-000000000022"),draft("00000000-0000-4000-8000-000000000023","PENDING_REVIEW")]);
+  const open=page.getByRole("button",{name:"继续填写：可删除的草稿",exact:true});
+  await page.getByRole("article").filter({has:open}).click({position:{x:20,y:20}});
+  await expect(page.getByRole("heading",{name:"填写需求草稿"})).toBeFocused();
+  await page.getByRole("button",{name:"返回我的需求",exact:true}).click();
+  await expect(open).toBeFocused();
   await expect(page.getByRole("button",{name:"删除草稿",exact:true})).toHaveCount(1);
-  await page.getByRole("button",{name:"删除草稿",exact:true}).click();await page.getByRole("dialog").getByRole("button",{name:"取消",exact:true}).click();expect(state.deletes).toBe(0);
+  await page.getByRole("button",{name:"删除草稿",exact:true}).click();await page.getByRole("dialog").getByRole("button",{name:"取消",exact:true}).click();await expect(open).toBeVisible();expect(state.deletes).toBe(0);
   state.failDelete=true;await page.getByRole("button",{name:"删除草稿",exact:true}).click();await page.getByRole("button",{name:"确认删除草稿",exact:true}).click();
   await expect(page.getByRole("dialog").getByRole("alert")).toContainText("暂时无法删除");expect(state.items).toHaveLength(2);
   await page.getByRole("button",{name:"确认删除草稿",exact:true}).click();await expect(page.getByRole("dialog")).toHaveCount(0);
@@ -113,6 +118,6 @@ test("自动保存串行处理首次响应期间的编辑，手动保存复用�
   await expect(page.getByText(/已自动保存 · \d{2}:\d{2}:\d{2}/)).toBeVisible();
   expect(state.creates).toBe(1);
   await page.getByRole("button",{name:"返回我的需求",exact:true}).click();
-  await page.getByRole("button",{name:"继续填写",exact:true}).click();
+  await page.getByRole("button",{name:"继续填写"}).click();
   await expect(title).toHaveValue("网络较慢时继续输入");
 });

@@ -83,8 +83,9 @@ test('本人联系方式读取中、失败与首次填写入口', async ({ page 
   await expect(page.locator('#contact-phone')).toHaveCount(0);
   release();
   await expect(page.getByRole('alert')).toContainText('暂时无法读取联系方式');
-  await page.getByRole('button', { name: '读取最新联系方式' }).click();
+  await page.getByRole('button', { name: '读取最新内容' }).click();
   await expect(page.getByText(/尚未填写联系方式/)).toBeVisible();
+  await expect(page.getByRole('button', { name: '读取最新内容' })).toHaveCount(0);
   await expect(page.getByRole('button', { name: '保存私密联系方式' })).toBeDisabled();
   await page.screenshot({path: path.resolve(import.meta.dirname, '../../.tools/direct-invitations/private-' + info.project.name + '.png')});
 });

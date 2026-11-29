@@ -28,7 +28,7 @@ test("审核筛选即时生效，二次确认只关闭顶层并保留审核意�
   await page.goto("/?view=review");
   await expect(page.getByText("正在读取审核队列…")).toBeVisible();
   release();
-  await expect(page.getByRole("alert")).toContainText("暂时无法读取审核队列");
+  await expect(page.getByRole("alert").filter({hasText:"暂时无法读取审核队列"})).toBeVisible();
   await page.getByRole("button", { name: "读取审核队列" }).click();
   const filters = page.getByRole("group", { name: "审核状态" });
   await filters.getByRole("button", { name: "已通过" }).click();

@@ -1,3 +1,4 @@
+import { accountMenuTrigger } from "./account-menu";
 import {test,expect} from "@playwright/test";
 import type {Page,BrowserContext} from "@playwright/test";
 import {execFileSync} from "node:child_process";
@@ -12,7 +13,7 @@ type User={id:string;account:string;password:string};
 const actors:User[]=[];
 function fixture(action:string,value:string){return JSON.parse(execFileSync("java",["--class-path",driver,path.join(root,"backend/src/test/tools/BrowserFixture.java"),action,value],{encoding:"utf8",env:process.env}));}
 function user(role:string):User{const actor=fixture("create",role);actors.push(actor);return actor;}
-async function login(page:Page,actor:User){await page.goto("/?view=profile");await page.getByLabel("账号",{exact:true}).fill(actor.account);await page.getByLabel("密码",{exact:true}).fill(actor.password);await page.getByRole("button",{name:"登录",exact:true}).click();await expect(page.getByRole("button",{name:"本人资料",exact:true})).toBeVisible();}
+async function login(page:Page,actor:User){await page.goto("/?view=profile");await page.getByLabel("账号",{exact:true}).fill(actor.account);await page.getByLabel("密码",{exact:true}).fill(actor.password);await page.getByRole("button",{name:"登录",exact:true}).click();await expect(accountMenuTrigger(page)).toBeVisible();}
 async function prepared(page:Page){
   const owner=user("REQUESTER");await login(page,owner);
   await page.locator("#field-displayName").fill("合成需求方展示名");await page.getByRole("button",{name:"保存资料",exact:true}).click();await expect(page.locator(".feedback-toast").getByRole("status")).toContainText("资料已保存");
@@ -25,6 +26,11 @@ async function prepared(page:Page){
 async function submit(page:Page){await page.getByRole("radio",{name:"我为已满18岁的本人发布本条需求。",exact:true}).check();if(await page.getByRole("checkbox",{name:/我已阅读并同意/}).count()) await page.getByRole("checkbox",{name:/我已阅读并同意/}).check();await page.getByRole("button",{name:"确认提交审核",exact:true}).click();await expect(page.getByRole("heading",{name:"需求进度",exact:true})).toBeVisible();await expect(page.getByText("待审核",{exact:true})).toBeVisible();}
 async function csrfHeaders(page:Page,actor:User){const csrf=await(await page.request.get("/api/v1/auth/csrf")).json();return {[csrf.headerName]:csrf.token,"X-Account-Id":actor.id};}
 async function latestRequest(page:Page){const result=await(await page.request.get("/api/v1/me/requests")).json();return result.items[0];}
+async function reopenRequest(page: Page) {
+  await page.getByRole("button", {name:"返回我的需求",exact:true}).click();
+  await page.getByRole("button", {name:"查看进度：合成绘画公开需求",exact:true}).click();
+  await expect(page.getByRole("heading", {name:"需求进度",exact:true})).toBeVisible();
+}
 async function operatorPage(context:BrowserContext,actor:User){const page=await context.newPage();await login(page,actor);await page.getByRole("button",{name:"需求审核",exact:true}).click();await page.getByRole("button",{name:"核对提交",exact:true}).click();await expect(page.getByRole("heading",{name:"合成绘画公开需求",exact:true})).toBeVisible();return page;}
 test.beforeAll(()=>{if(!process.env.TEST_DB_URL?.match(/\/[A-Za-z0-9_]+_test(?:\?.*)?$/))throw new Error("Dedicated _test database required");mkdirSync(path.join(root,".tools/stage3-browser"),{recursive:true});});
 test.afterEach(()=>{for(const actor of actors.splice(0))fixture("cleanup",actor.id);});
@@ -44,18 +50,18 @@ test("提交、驳回修改重提、审核公开、匿名浏览及到期不可�
     await page.getByLabel("密码",{exact:true}).fill(owner.password);
     await page.getByRole("button",{name:"登录",exact:true}).click();
     await expect(page.getByRole("heading",{name:"需求进度"})).toBeVisible();
-    await page.getByRole("button",{name:"刷新进度",exact:true}).click();await expect(page.getByText("驳回理由：请补充学习目标，再次提交。",{exact:true})).toBeVisible();await page.getByRole("button",{name:"修改后重新提交",exact:true}).click();await page.getByLabel("目标与现状",{exact:false}).fill("已补充：希望能够独立完成基础静物绘画。");await page.getByRole("button",{name:"保存并下一步"}).click();await page.getByRole("button",{name:"保存并预览"}).click();await expect(page.getByRole("button",{name:"确认提交审核",exact:true})).toBeDisabled();await submit(page);
+    await expect(page.getByText("驳回理由：请补充学习目标，再次提交。",{exact:true})).toBeVisible();await page.getByRole("button",{name:"修改后重新提交",exact:true}).click();await page.getByLabel("目标与现状",{exact:false}).fill("已补充：希望能够独立完成基础静物绘画。");await page.getByRole("button",{name:"保存并下一步"}).click();await page.getByRole("button",{name:"保存并预览"}).click();await expect(page.getByRole("button",{name:"确认提交审核",exact:true})).toBeDisabled();await submit(page);
     const second=await latestRequest(page);expect(second.latestSubmission.id).not.toBe(original.latestSubmission.id);
     await reviewer.getByRole("button",{name:"返回审核队列",exact:true}).click();await reviewer.getByRole("button",{name:"核对提交",exact:true}).click();await expect(reviewer.getByText("上次驳回理由：请补充学习目标，再次提交。",{exact:true})).toBeVisible();await expect(reviewer.getByText("已补充：希望能够独立完成基础静物绘画。",{exact:true})).toBeVisible();
     expect(await reviewer.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true);await reviewer.screenshot({path:path.join(root,`.tools/stage3-browser/review-${info.project.name}.png`),fullPage:true});
     await reviewer.getByRole("radio",{name:"通过审核并公开",exact:true}).check();await reviewer.getByRole("button",{name:"核对并确认审核"}).click();await reviewer.getByRole("button",{name:"确认通过并公开",exact:true}).click();await expect(reviewer.getByRole("dialog", {name:"核对提交", exact:true}).getByText("已通过",{exact:true})).toBeVisible();
-    await page.getByRole("button",{name:"刷新进度",exact:true}).click();await expect(page.getByText("招募中",{exact:true})).toBeVisible();await expect(page.getByLabel("需求标题",{exact:false})).toHaveCount(0);
-    await visitor.reload();await visitor.getByRole("button",{name:"浏览需求",exact:true}).click();await visitor.getByRole("button",{name:"查看需求",exact:true}).click();await expect(visitor.getByRole("heading",{name:"合成绘画公开需求",exact:true})).toBeVisible();await expect(visitor.getByText("发布者：合成需求方展示名",{exact:true})).toBeVisible();await expect(visitor.getByText("本次私有发布声明",{exact:true})).toHaveCount(0);await expect(visitor.getByText("审核有效期限",{exact:false})).toHaveCount(0);
+    await reopenRequest(page);await expect(page.getByText("招募中",{exact:true})).toBeVisible();await expect(page.getByLabel("需求标题",{exact:false})).toHaveCount(0);
+    await visitor.reload();await visitor.getByRole("button",{name:"浏览需求",exact:true}).click();await visitor.getByRole("button",{name:"查看需求"}).click();await expect(visitor.getByRole("heading",{name:"合成绘画公开需求",exact:true})).toBeVisible();await expect(visitor.getByText("发布者：合成需求方展示名",{exact:true})).toBeVisible();await expect(visitor.getByText("本次私有发布声明",{exact:true})).toHaveCount(0);await expect(visitor.getByText("审核有效期限",{exact:false})).toHaveCount(0);
     const publicJson=await(await visitor.request.get("/api/v1/public/requests/"+second.id)).json();for(const name of ["publisherDeclaration","declarationVersion","expiresAt","submittedAt","reviewFeedback","email","phone","wechat","ownerId"])expect(publicJson).not.toHaveProperty(name);
     expect(await visitor.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true);await visitor.screenshot({path:path.join(root,`.tools/stage3-browser/public-${info.project.name}.png`),fullPage:true});
     await visitor.reload();await expect(visitor.getByRole("heading",{name:"合成绘画公开需求",exact:true})).toBeVisible();
-    fixture("expire",second.id);await visitor.getByRole("button",{name:"刷新需求",exact:true}).click();await expect(visitor.getByRole("alert")).toContainText("需求不存在或当前不可查看");await expect(visitor.getByRole("heading",{name:"合成绘画公开需求",exact:true})).toHaveCount(0);
-    await page.getByRole("button",{name:"刷新进度",exact:true}).click();await expect(page.getByText("已到期",{exact:true})).toBeVisible();
+    fixture("expire",second.id);await visitor.reload();await expect(visitor.getByRole("alert")).toContainText("需求不存在或当前不可查看");await expect(visitor.getByRole("heading",{name:"合成绘画公开需求",exact:true})).toHaveCount(0);
+    await reopenRequest(page);await expect(page.getByText("已到期",{exact:true})).toBeVisible();
   }finally{await operations.close();await anonymous.close();}
 });
 
@@ -70,7 +76,7 @@ test("提交响应丢失可同键重试，过期审核页面冲突不覆盖已�
     await first.getByRole("radio",{name:"通过审核并公开",exact:true}).check();await first.getByRole("button",{name:"核对并确认审核"}).click();await first.getByRole("button",{name:"确认通过并公开",exact:true}).click();await expect(first.getByRole("dialog", {name:"核对提交", exact:true}).getByText("已通过",{exact:true})).toBeVisible();
     await second.getByRole("radio",{name:"驳回并说明原因",exact:true}).check();await second.getByLabel("驳回理由",{exact:true}).fill("旧页审核意见保留");await second.getByRole("button",{name:"核对并确认审核"}).click();await second.getByRole("button",{name:"确认驳回",exact:true}).click();await expect(second.getByRole("alert")).toContainText("内容已变化");
     await second.getByRole("button",{name:"返回核对",exact:true}).click();await expect(second.getByLabel("驳回理由",{exact:true})).toHaveValue("旧页审核意见保留");await second.getByRole("button",{name:"读取最新审核状态",exact:true}).click();await expect(second.getByRole("dialog", {name:"核对提交", exact:true}).getByText("已通过",{exact:true})).toBeVisible();
-    await page.getByRole("button",{name:"刷新进度",exact:true}).click();await expect(page.getByText("招募中",{exact:true})).toBeVisible();
+    await reopenRequest(page);await expect(page.getByText("招募中",{exact:true})).toBeVisible();
   }finally{for(const context of contexts)await context.close();}
 });
 

@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref } from "vue";
-import { ArrowLeft, ArrowRight, CircleDollarSign, MapPin, Users, RefreshCw, RotateCcw, Search } from "@lucide/vue";
+import { ArrowLeft, ArrowRight, CircleDollarSign, MapPin, Users, RotateCcw, Search } from "@lucide/vue";
 import { Button } from "@/components/ui/button";
 import DiscoveryStudyFilter from "./DiscoveryStudyFilter.vue";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -83,7 +83,7 @@ function districtLabel(item: PublicRequest) {
       </div>
       <div v-else-if="!items.length && !listError" class="grid justify-items-center gap-3 rounded-2xl border border-border bg-card p-8 text-center"><Search class="size-7 text-muted-foreground"/><p>暂无符合条件的公开需求，可以调整筛选条件。</p><button v-if="hasFilters" class="text-sm text-primary" @click="resetFilters">查看全部需求</button></div>
       <TransitionGroup v-else tag="div" name="requests" class="grid grid-cols-1 gap-4 md:grid-cols-2 md:gap-6 lg:grid-cols-3">
-        <RequestSummary v-for="item in items" :key="item.id" class="request-card group rounded-2xl border border-border bg-card p-4 shadow-sm transition hover:shadow-lg motion-safe:hover:-translate-y-0.5 motion-reduce:transition-none sm:p-6" compact :fields="item" :display-name="item.publisherDisplayName" :district-label="districtLabel(item)" :open-disabled="listBusy" @open="open(item.id, $event)"/>
+        <RequestSummary v-for="item in items" :key="item.id" class="request-card group rounded-2xl border border-border bg-card p-4 shadow-sm transition hover:border-blue-200 hover:shadow-lg motion-safe:hover:-translate-y-0.5 motion-reduce:transition-none sm:p-6" compact :fields="item" :display-name="item.publisherDisplayName" :district-label="districtLabel(item)" :open-disabled="listBusy" @open="open(item.id, $event)"/>
       </TransitionGroup>
       <nav v-if="items.length || pageNumber > 1" aria-label="需求分页" class="pagination flex items-center justify-between gap-3 py-3">
         <Button variant="outline" :disabled="listBusy || pageNumber===1" @click="changePage(-1)"><ArrowLeft/>上一页</Button>
@@ -91,7 +91,7 @@ function districtLabel(item: PublicRequest) {
         <Button variant="outline" :disabled="listBusy || !nextCursor" @click="changePage(1)">下一页<ArrowRight/></Button>
       </nav>
     </section>
-    <DiscoverySheet :open="!!selectedId" title="需求详情" description="查看学习目标、授课安排与预算。" back-label="返回需求列表" @close="close" @restore-focus="restoreFocus">
+    <DiscoverySheet :open="!!selectedId" title="需求详情" description="查看学习目标、授课安排与预算。" @close="close" @restore-focus="restoreFocus">
       <template v-if="detail">
         <MatchComposer v-if="me?.businessIdentity==='TUTOR'" drawer :key="detail.id" :me="me" :request-id="detail.id" @matched="emit('matched',$event)" @expired="emit('expired')" @profile="emit('profile')">
           <RequestSummary :fields="detail" :display-name="detail.publisherDisplayName">
@@ -101,12 +101,10 @@ function districtLabel(item: PublicRequest) {
               </span>
             </template>
           </RequestSummary>
-          <Button variant="ghost" class="mt-3 text-secondary-foreground" @click="loadDetail(detail.id)"><RefreshCw/>刷新需求</Button>
         </MatchComposer>
         <template v-else>
           <div class="min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 pb-5 sm:px-8">
             <RequestSummary :fields="detail" :display-name="detail.publisherDisplayName"/>
-            <Button variant="ghost" class="mt-3 text-secondary-foreground" @click="loadDetail(detail.id)"><RefreshCw/>刷新需求</Button>
           </div>
           <DiscoveryActionBar v-if="!me"><Button class="h-12 w-full rounded-xl text-base" @click="emit('login')">登录后以老师身份投递</Button></DiscoveryActionBar>
         </template>
