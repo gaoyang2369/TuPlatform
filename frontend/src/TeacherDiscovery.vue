@@ -41,7 +41,14 @@ const toggles = [
   { key: "verifiedOnly", label: "仅看已核验", icon: BadgeCheck },
 ] as const;
 const moreCount = computed(() => toggles.filter(option => filters.value[option.key]).length);
+const moreOpen = ref(false);
 const hasFilters = computed(() => Object.values(filterQuery(filters.value)).some(Boolean));
+
+function dismissMore(event: KeyboardEvent) {
+  if (!moreOpen.value) return;
+  event.stopPropagation();
+  moreOpen.value = false;
+}
 
 function failure(e: unknown) {
   if (e instanceof ApiFailure && (e.status === 401 || e.code === "SESSION_CHANGED")) emit("expired");
@@ -75,13 +82,13 @@ watch(() => detail.value?.id, id => { if (id) track("open_teacher_detail"); });
         <DiscoveryFilter v-for="group in groups" :key="group.key" :label="group.label" :icon="group.icon" :options="group.options" :selected="filters[group.key]" @toggle="toggle(group.key, $event)"/>
         <DiscoveryStudyFilter teacher-grades :grade="filters.grade" :subject="filters.subject"
           @update:grade="apply({ ...filters, grade: $event })" @update:subject="apply({ ...filters, subject: $event })"/>
-        <Popover>
+        <Popover v-model:open="moreOpen">
           <PopoverTrigger as-child>
-            <Button variant="outline" class="min-h-11 gap-1 rounded-xl bg-white has-[>svg]:px-2">
+            <Button variant="outline" class="min-h-11 gap-1 rounded-xl bg-white has-[>svg]:px-2" @keydown.esc="dismissMore">
               <SlidersHorizontal/>更多筛选<span v-if="moreCount" class="rounded-full bg-blue-50 px-1.5 text-xs font-semibold text-primary">{{ moreCount }}</span>
             </Button>
           </PopoverTrigger>
-          <PopoverContent align="end" class="w-48 rounded-2xl p-2">
+          <PopoverContent align="end" class="w-48 rounded-2xl p-2" @keydown.esc="dismissMore">
             <label v-for="option in toggles" :key="option.key" class="relative flex min-h-11 cursor-pointer items-center gap-2 rounded-lg px-2 text-sm hover:bg-slate-50">
               <input type="checkbox" role="switch" :checked="filters[option.key]" class="peer absolute inset-0 size-full cursor-pointer opacity-0" @change="apply({ ...filters, [option.key]: !filters[option.key] })"/>
               <component :is="option.icon" class="size-4 text-muted-foreground"/>{{ option.label }}

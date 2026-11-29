@@ -5,7 +5,10 @@ import path from "node:path";
 test("老师卡片展示教学方向，十位分页、失败重试及详情返回保留状态",async({page},info)=>{
   const teachers=Array.from({length:23},(_,i)=>({
     id:`teacher-${i}`,profileVersion:1,displayName:`合成老师 ${String(i+1).padStart(2,"0")}`,
-    categoryCodes:[i<13?"EXTRACURRICULAR_STUDY":"DANCE"],serviceModes:["ONLINE"],areaCodes:[i%2?"PS_KENGZI":"PS_PINGSHAN"],
+    categoryCodes:[...(i === 3 || i === 4 ? ["DRAWING"] : []), i<13?"EXTRACURRICULAR_STUDY":"DANCE"],serviceModes:["ONLINE"],areaCodes:[i%2?"PS_KENGZI":"PS_PINGSHAN"],
+    ...(i === 3 || i === 4 ? {
+      teachGrades: ["小学"], teachSubjects: [i === 3 ? "绘画" : "儿童绘画"],
+    } : {}),
     introduction:i===1?"面向小学三至六年级，擅长数学思维和应用题，重视理解与表达。":i<13?"背景：合成教学经历。\n方向：初中数学与物理\n年级范围：初一至初三\n科目：数学、物理\n教学方式：通过例题讲解与复盘练习。":"方向：成人现代舞入门与节奏训练。\n教学方式：分解动作，循序练习。",
     yearsExp:"合成教学经历",
     priceMin:i===2?null:"100.00",priceMax:i===2?null:"150.00",availabilityText:"周末可协商"
@@ -31,6 +34,23 @@ test("老师卡片展示教学方向，十位分页、失败重试及详情返�
   const cards=page.locator(".teacher-card"),paging=page.getByRole("navigation",{name:"老师分页"});
   await expect(cards).toHaveCount(10);await expect(paging.getByRole("button",{name:"上一页"})).toBeDisabled();
   await expect(page.getByRole("button",{name:"加载更多老师"})).toHaveCount(0);expect(detailCalls).toHaveLength(0);
+  const more = page.getByRole("button", { name: /更多筛选/ });
+  await more.click();
+  await page.keyboard.press("Escape");
+  await expect(more).toHaveAttribute("aria-expanded", "false");
+  await expect(more).toBeFocused();
+  await page.keyboard.press("Enter");
+  const trial = page.getByRole("switch", { name: "支持试课" });
+  await trial.check();
+  await expect(page).toHaveURL(/trial_only=true/);
+  await page.keyboard.press("Escape");
+  await expect(trial).toBeHidden();
+  await expect(more).toBeFocused();
+  await expect(more).toContainText("1");
+  await page.getByRole("button", { name: "重置筛选" }).click();
+  await expect(cards.nth(3).getByText("小学 · 绘画", { exact: true })).toBeVisible();
+  await expect(cards.nth(3).locator("span[title]")).toHaveText("课外学习 · 坑梓街道 · 线上");
+  await expect(cards.nth(4).locator("span[title]")).toHaveText("绘画/课外学习 · 坪山街道 · 线上");
   const intro = cards.first().locator(".teacher-introduction");
   await expect(intro.getByText("初中数学与物理", { exact: true })).toBeVisible();
   await expect(intro.getByText("初一至初三", { exact: true })).toBeVisible();

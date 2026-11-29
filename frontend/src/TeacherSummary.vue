@@ -19,20 +19,24 @@ const rate = computed(() => {
 const introduction = computed(() => teachingIntroduction(props.teacher.introduction));
 const grade = computed(() => props.teacher.teachGrades?.join(" / ") || introduction.value.grade);
 const subject = computed(() => props.teacher.teachSubjects?.join(" / ") || introduction.value.subject);
+const cardSubjects = computed(() => subject.value.split(" / ").map(name => name.trim()));
 const education = computed(() => [props.teacher.collegeMajor, props.teacher.gradeLevel].filter(Boolean).join(" · "));
 const supportsTrial = computed(() => props.teacher.trialPolicy && props.teacher.trialPolicy !== "暂不支持试课");
 const card = computed(() => compactTeachingText(
   introduction.value.direction || introduction.value.paragraphs.map(p => p.text).join("\n"),
-  grade.value.split(" / "), subject.value.split(" / "),
+  grade.value.split(" / "), cardSubjects.value,
 ));
-const categories = computed(() => props.teacher.categoryCodes.map(code => categoryNames[code] || code).join("/"));
+const categories = computed(() => props.teacher.categoryCodes.map(code => categoryNames[code] || code));
 const modes = computed(() => props.teacher.serviceModes.map(code => modeNames[code] || code).join("/"));
 const streets = computed(() => props.teacher.areaCodes.map(code => areaNames[code] || code).join("/"));
-const serviceLine = computed(() => [categories.value, streets.value && streets.value + "街道", modes.value].filter(Boolean).join(" · "));
+const serviceLine = computed(() => {
+  const labels = categories.value.filter(name => !cardSubjects.value.includes(name));
+  return [labels.join("/"), streets.value && streets.value + "街道", modes.value].filter(Boolean).join(" · ");
+});
 const showExperience = computed(() => props.teacher.yearsExp &&
   !comparableText(props.teacher.introduction || "").includes(comparableText(props.teacher.yearsExp)));
 const facts = computed(() => [
-  { label: "服务类别", text: categories.value, icon: BookOpen },
+  { label: "服务类别", text: categories.value.join("/"), icon: BookOpen },
   { label: "授课方式", text: modes.value, icon: Monitor },
   { label: "年级范围", text: grade.value, icon: GraduationCap },
   { label: "教授科目", text: subject.value, icon: BookOpen },
