@@ -1,0 +1,20 @@
+<view class="detail">
+  <view class="title">合作互评</view><view class="description">双方均提交或 14 天到期后公开。评价和回复请勿填写联系方式或住址。</view>
+  <view wx:if="{{notice}}" class="success">{{notice}}</view><view wx:if="{{error}}" class="error">{{error}}<button class="link" disabled="{{busy}}" bindtap="load">读取最新评价</button></view>
+  <button wx:if="{{unknown}}" class="secondary" bindtap="save" disabled="{{busy}}">重试同一次提交</button><view wx:if="{{loading}}" class="skeleton">正在读取互评…</view>
+  <view wx:if="{{canSubmit}}" class="listing section">
+    <view wx:for="{{dimensions}}" wx:key="*this" wx:for-item="dimension"><view class="line">{{dimension}}</view>
+      <view class="choices"><button wx:for="{{stars}}" wx:key="*this" class="star {{scores[dimension] >= item ? 'lit' : ''}}" aria-label="{{dimension}} {{item}} 星" data-name="{{dimension}}" data-n="{{item}}" bindtap="score">★</button></view></view>
+    <view class="line">快捷标签（最多 4 个）</view><view class="choices"><button wx:for="{{tags}}" wx:key="label" class="choice {{item.selected ? 'selected' : ''}}" data-tag="{{item.label}}" bindtap="tag">{{item.label}}</button></view>
+    <label>文字评语（选填，最多 300 字）<textarea class="field" value="{{content}}" maxlength="-1" disabled="{{busy || unknown}}" bindinput="input"/></label>
+    <button class="primary" disabled="{{busy || unknown}}" bindtap="save">提交评价</button>
+  </view>
+  <view wx:for="{{reviews}}" wx:key="id" class="listing section"><view class="row"><text class="line">{{item.title}}</text><text class="pill">{{item.overallScore}} 星</text></view>
+    <view class="meta">{{item.date}} · {{item.published ? '已公开' : '等待双盲公开'}}</view>
+    <view class="choices"><text wx:for="{{item.dimensions}}" wx:for-item="d" wx:key="name">{{d.name}} · {{d.score}} 星</text></view>
+    <view class="choices"><text wx:for="{{item.tags}}" wx:key="*this" class="pill">{{item}}</text></view><view class="prose">{{item.content}}</view>
+    <view wx:if="{{item.replyContent}}" class="notice">被评方回复 · {{item.replyContent}}</view>
+    <block wx:elif="{{!item.mine && item.published}}"><label>回复（限一次，最多 200 字）<textarea class="field" data-id="{{item.id}}" value="{{replies[item.id]}}" maxlength="-1" disabled="{{busy || unknown}}" bindinput="input"/></label>
+    <button class="secondary" data-id="{{item.id}}" disabled="{{busy || unknown}}" bindtap="save">发布回复</button></block>
+  </view><view wx:if="{{!loading && !error && !canSubmit && !reviews.length}}" class="empty">本轮暂无可展示的评价。</view>
+</view>

@@ -1,1 +1,13 @@
-<include src="../../templates/account.wxml"/>
+<view class="catalog screen">
+  <view class="title">撮合进度</view>
+  <view class="filter-bar"><view class="choices"><button wx:for="{{filters}}" wx:key="id" class="choice {{filter === item.id ? 'selected' : ''}}" data-id="{{item.id}}" bindtap="filter">{{item.label}}</button></view>
+  <text wx:if="{{count}}" class="reply-badge">{{count}} 条待你回应{{cursor ? '（已加载）' : ''}}</text></view>
+  <view wx:if="{{error}}" class="error">{{error}} <button class="link" bindtap="refresh">重新读取</button></view>
+  <view class="grid"><view wx:for="{{items}}" wx:key="id" class="listing" hover-class="pressed" aria-role="button" aria-label="{{item.name}}，{{item.summary}}" data-id="{{item.id}}" bindtap="open">
+    <view class="row top"><image wx:if="{{avatars[item.id]}}" class="avatar" src="{{avatars[item.id]}}"/><view wx:else class="avatar">{{item.initial}}</view>
+      <view class="grow"><view class="name">{{item.name}}</view><view class="meta truncate">{{item.source}}</view></view><text class="pill">{{item.badge}}</text></view>
+    <view class="description">{{item.summary}}</view><view class="action right">{{item.link}} →</view>
+  </view></view>
+  <view wx:if="{{loading}}" class="bones"><view class="bone short"></view><view class="bone medium"></view></view>
+  <view wx:elif="{{!items.length && !error}}" class="empty">暂无{{filter ? '此状态的' : ''}}联系记录<button class="link" bindtap="browse">{{role === 'TUTOR' ? '去浏览需求' : '去发现老师'}} →</button></view>
+</view><role-tabbar role="{{role}}" active="{{active}}"/>

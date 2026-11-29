@@ -59,6 +59,34 @@ class AccountDatabaseTest {
         mvc.perform(get("/api/v1/me").header("Authorization", bearer)).andExpect(status().isUnauthorized());
         mvc.perform(get("/api/v1/me").cookie(cookie)).andExpect(status().isOk());
     }
+    @Autowired RequestDraftService drafts;
+    @Test void putAndPatchShareVersionAndOwnershipChecks() throws Exception {
+        var owner = user("REQUESTER");
+        var outsider = user("REQUESTER");
+        var tutor = user("TUTOR");
+        var draft = drafts.create(owner.session(), UUID.randomUUID().toString());
+        String draftPath = "/api/v1/requests/" + draft.id() + "/draft";
+        for (String path : List.of(draftPath, "/api/v1/me/profile")) {
+            boolean editingDraft = path.equals(draftPath);
+            String body = editingDraft ? """
+                {"expectedVersion":0,"fields":{"title":"合成需求"}}
+                """ : """
+                {"expectedVersion":0,"displayName":"合成称呼"}
+                """;
+            mvc.perform(put(path).header("Authorization", "Bearer " + owner.session()).header("X-Account-Id", owner.id()).contentType("application/json").content(body))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.version").value(1))
+                .andExpect(jsonPath(editingDraft ? "$.fields.title" : "$.displayName").value(editingDraft ? "合成需求" : "合成称呼"));
+            for (var method : List.of(org.springframework.http.HttpMethod.PUT, org.springframework.http.HttpMethod.PATCH)) {
+                mvc.perform(request(method, path).header("Authorization", "Bearer " + owner.session()).header("X-Account-Id", owner.id()).contentType("application/json").content(body))
+                    .andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("VERSION_CONFLICT"));
+                mvc.perform(request(method, path).header("Authorization", "Bearer " + tutor.session()).header("X-Account-Id", tutor.id()).contentType("application/json").content(body))
+                    .andExpect(status().isForbidden());
+                if (editingDraft)
+                    mvc.perform(request(method, path).header("Authorization", "Bearer " + outsider.session()).header("X-Account-Id", outsider.id()).contentType("application/json").content(body))
+                        .andExpect(status().isNotFound());
+            }
+        }
+    }
     @DynamicPropertySource static void database(DynamicPropertyRegistry properties) {
         String url = System.getenv("TEST_DB_URL");
         if (url == null || !url.matches("jdbc:postgresql://[^/]+/[A-Za-z0-9_]+_test(?:\\?.*)?"))

@@ -73,9 +73,16 @@ export const api = new ApiClient(wxTransport, storage, () => {
   const stack = getCurrentPages()
   const current = stack[stack.length - 1]
   let target = current ? "/" + current.route : ""
-  if (current?.options?.id) {
-    target += "?id=" + encodeURIComponent(current.options.id) + (current.options.shared === "1" ? "&shared=1" : "")
-  } else if (current?.options?.matchId) target += "?matchId=" + encodeURIComponent(current.options.matchId)
+  const query = current?.options || {}
+  const id = current?.route === "pages/request-editor/index" ? current.data?.id || query.id : query.id
+  if (id) {
+    target += "?id=" + encodeURIComponent(id)
+    if (query.shared === "1") target += "&shared=1"
+    else if (query.roundId) target += "&roundId=" + encodeURIComponent(query.roundId)
+  } else if (query.matchId) target += "?matchId=" + encodeURIComponent(query.matchId)
+  else if (query.requestId) target += "?requestId=" + encodeURIComponent(query.requestId)
+  else if (query.create === "1") target += "?create=1"
+  else if (query.tab === "contacts") target += "?tab=contacts"
   const redirect = safeRedirect(target)
   wx.reLaunch({ url: "/pages/login/index?expired=1" + (redirect ? "&redirect=" + encodeURIComponent(redirect) : "") })
 })

@@ -11,6 +11,9 @@
     "pages/request-detail/index",
     "pages/my-requests/index",
     "pages/matches/index",
+    "pages/match-detail/index",
+    "pages/match-reviews/index",
+    "pages/request-editor/index",
     "pages/profile/index"
   ],
   "window": {

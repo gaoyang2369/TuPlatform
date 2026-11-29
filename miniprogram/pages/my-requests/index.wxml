@@ -1,1 +1,11 @@
-<include src="../../templates/account.wxml"/>
+<import src="../../templates/recommendations.wxml"/>
+<view class="catalog screen"><view class="row"><view class="title">我的需求</view><button class="compact-primary" bindtap="open">新建需求</button></view>
+  <view wx:if="{{notice}}" class="success">{{notice}}</view><view wx:if="{{error}}" class="error">{{error}}<button class="link" bindtap="refresh">重新读取</button></view>
+  <view class="grid"><view wx:for="{{items}}" wx:key="id" class="listing" data-id="{{item.id}}" hover-class="pressed" bindtap="open">
+    <view class="row top"><view class="name">{{item.title}}</view><text class="pill">{{item.badge}}</text></view><view class="clamp description">{{item.goal}}</view>
+    <view class="meta">最近保存 · {{item.saved}}</view><view wx:if="{{item.reminder}}" class="trial">草稿长期未保存，即将清理，请及时核对。</view>
+    <template wx:if="{{item.status === 'PENDING_REVIEW'}}" is="recommendations" data="{{rec:recommended[item.id],id:item.id}}"/>
+    <view class="row"><button wx:if="{{item.deletable}}" class="link" disabled="{{busy}}" data-id="{{item.id}}" catchtap="remove">删除草稿</button><text class="action right">{{item.status === 'DRAFT' ? '继续填写' : '查看进度'}} →</text></view>
+  </view></view>
+  <view wx:if="{{loading}}" class="bones"><view class="bone short"></view><view class="bone medium"></view></view><view wx:elif="{{!items.length && !error}}" class="empty">还没有需求。点击「新建需求」，可以先保存草稿。</view>
+</view><role-tabbar role="{{role}}" active="{{active}}"/>

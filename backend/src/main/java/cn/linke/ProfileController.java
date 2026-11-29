@@ -16,7 +16,8 @@ class ProfileController {
     }
     @GetMapping("/profile-options") Map<String, Object> options() { return profiles.options(); }
     @GetMapping("/me/profile") Profile get(HttpServletRequest req) { return profiles.get(AuthController.session(req)); }
-    @PatchMapping("/me/profile") Profile save(@RequestBody BaseProfileBody body, HttpServletRequest req) { return profiles.saveBase(AuthController.session(req), body); }
+    @RequestMapping(value="/me/profile", method={RequestMethod.PATCH, RequestMethod.PUT})
+    Profile save(@RequestBody BaseProfileBody body, HttpServletRequest req) { return profiles.saveBase(AuthController.session(req), body); }
     @PutMapping("/me/teacher-profile") Profile teacher(@RequestBody TeacherBody body, HttpServletRequest req) { return profiles.saveTeacher(AuthController.session(req), body); }
     @PostMapping("/me/teacher-profile/publish") Profile publish(@RequestBody VersionBody body, @RequestHeader(value="Idempotency-Key", required=false) String key, HttpServletRequest req) {
         return profiles.visibility(AuthController.session(req), body, true, key);

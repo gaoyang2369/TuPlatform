@@ -1,0 +1,31 @@
+<view class="detail">
+  <view wx:if="{{notice}}" class="success">{{notice}}</view>
+  <view wx:if="{{error}}" class="error">{{error}}<button wx:if="{{!unknown}}" class="link" disabled="{{busy}}" bindtap="refresh">重新读取进度</button></view>
+  <view wx:if="{{unknown}}" class="notice">上次结果尚未确认。<button class="link" disabled="{{busy}}" bindtap="act">重试同一次回应</button></view>
+  <view wx:if="{{loading && !card}}" class="bones"><view class="bone short"></view><view class="bone medium"></view></view>
+  <block wx:if="{{card}}">
+    <view class="listing"><view class="row"><image wx:if="{{card.avatar}}" src="{{card.avatar}}" class="avatar"/><view wx:else class="avatar">{{card.initial}}</view>
+      <view class="grow"><view class="meta">{{card.source}}</view><view class="name">{{card.name}}</view></view><text class="pill">{{card.badge}}</text></view>
+      <view class="stepper"><view wx:for="{{steps}}" wx:key="label" class="step {{item.phase}}"><text class="step-number">{{item.mark}}</text><text>{{item.label}}</text></view></view>
+      <view wx:if="{{introduction}}" class="prose"><view class="meta">邀请留言</view>{{introduction}}</view>
+      <view wx:if="{{panel}}" class="notice">{{panel.hint}}<view class="choices"><button wx:for="{{panel.actions}}" wx:key="id" class="link" disabled="{{busy || unknown || conflict || loading}}" data-action="{{item.id}}" bindtap="act">{{item.label}}</button></view></view>
+      <view wx:if="{{recordNote}}" class="meta">{{recordNote}}</view>
+    </view>
+    <view wx:if="{{contactsAllowed}}" class="listing section"><view class="subtitle">联系对方</view>
+      <block wx:if="{{grant}}">
+        <button wx:if="{{grant.canViewContacts && !revealed}}" class="primary" disabled="{{busy || conflict || unknown}}" bindtap="reveal">查看对方联系方式</button>
+        <view wx:elif="{{revealed}}" class="notice"><view wx:if="{{phone}}">手机号 · {{phone}}<button class="link" bindtap="call">拨打电话</button></view>
+          <view wx:if="{{wechat}}">微信 · {{wechat}}<button class="link" bindtap="copy">复制微信号</button></view><view wx:if="{{address}}">本次需求的具体地址 · {{address}}</view></view>
+        <block wx:elif="{{!grant.myConsent}}"><text wx:if="{{grant.requiresReconfirmation}}">联系方式已更新，请重新确认。</text>
+          <button wx:if="{{hasOwn}}" class="primary" disabled="{{busy || unknown || conflict}}" data-action="agree" bindtap="act">同意交换联系方式</button>
+          <text wx:else class="description">先填写手机号或微信，再确认本轮交换。</text></block>
+        <text wx:else class="description">你已同意交换，等待对方补充或确认。</text>
+        <view class="row"><button class="link" bindtap="profile">填写或修改我的联系方式</button><button wx:if="{{grant.myConsent || grant.requiresReconfirmation}}" class="link" data-action="stop" disabled="{{busy || unknown || conflict}}" bindtap="act">停止分享</button></view>
+      </block>
+    </view>
+    <button wx:if="{{review}}" class="primary" bindtap="reviews">{{review}}</button>
+    <view class="listing section"><button class="link" bindtap="toggle">{{expanded ? '收起' : '查看'}}发起时的资料 {{expanded ? '▴' : '▾'}}</button>
+      <block wx:if="{{expanded}}"><view wx:for="{{snapshot}}" wx:key="label"><view class="line">{{item.label}}</view><view class="prose">{{item.value}}</view></view></block>
+    </view><button wx:if="{{again}}" class="primary" disabled="{{busy || unknown || conflict}}" data-action="again" bindtap="act">再次发起意向</button>
+  </block>
+</view>

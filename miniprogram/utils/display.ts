@@ -1,5 +1,12 @@
 import { type Match, weekdayNames, minuteText } from "./domain";
 
+export function localTime(value?: string | null) {
+  if (!value) return ""
+  const time = Date.parse(value)
+  if (!Number.isFinite(time)) return ""
+  return new Date(time + 8 * 3600000).toISOString().slice(0,16).replace("T"," ")
+}
+
 export function moneyText(value: unknown): string {
   return String(value ?? "").replace(/(\.\d*?[1-9])0+$/, "$1").replace(/\.0+$/, "");
 }
@@ -27,7 +34,7 @@ export function timeSummary(fields: Record<string, unknown>): string {
     time = `${weekdayNames[first.weekday - 1]} ${minuteText(first.startMinute)}—${minuteText(first.endMinute)}` + (slots.length > 1 ? ` 等${slots.length}个时段` : "");
   }
   const frequency = fields.frequency as { mode?: string; count?: number } | undefined;
-  return [time, frequency?.mode === "PER_WEEK" ? `每周${frequency.count}次` : "频率可协商", fields.durationHours ? `每次${moneyText(fields.durationHours)}小时` : ""].filter(Boolean).join(" · ");
+  return [time, frequency?.mode === "PER_WEEK" ? (frequency.count ? `每周${frequency.count}次` : "每周次数待填") : "频率可协商", fields.durationHours ? `每次${moneyText(fields.durationHours)}小时` : ""].filter(Boolean).join(" · ");
 }
 export function teachingIntroduction(introduction: string) {
   const fields: Record<"direction" | "grade" | "subject" | "background" | "method" | "notes" | "prose", string[]> = {

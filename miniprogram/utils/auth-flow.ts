@@ -4,13 +4,17 @@ export const pages = {
   teachers: "/pages/teachers/index", requests: "/pages/requests/index",
   identity: "/pages/identity/index", login: "/pages/login/index",
   matches: "/pages/matches/index", profile: "/pages/profile/index", mine: "/pages/my-requests/index",
-  teacher: "/pages/teacher-detail/index", request: "/pages/request-detail/index"
+  teacher: "/pages/teacher-detail/index", request: "/pages/request-detail/index",
+  matchDetail: "/pages/match-detail/index", reviews: "/pages/match-reviews/index", editor: "/pages/request-editor/index"
 }
 
 export function safeRedirect(value = "") {
   if ([pages.teachers, pages.requests, pages.profile, pages.matches, pages.mine].includes(value)) return value
   if (/^\/pages\/(teacher-detail|request-detail)\/index\?id=[\w-]{1,64}(&shared=1)?$/.test(value)) return value
-  if (/^\/pages\/matches\/index\?matchId=[\w-]{1,64}$/.test(value)) return value
+  if (/^\/pages\/matches\/index\?(matchId|requestId)=[\w-]{1,64}$/.test(value)) return value
+  if (/^\/pages\/(match-detail|request-editor)\/index\?id=[\w-]{1,64}$/.test(value)) return value
+  if (/^\/pages\/match-reviews\/index\?id=[\w-]{1,64}&roundId=[\w-]{1,64}$/.test(value)) return value
+  if (value === pages.editor + "?create=1" || value === pages.profile + "?tab=contacts") return value
   return ""
 }
 
@@ -25,7 +29,7 @@ export function withRedirect(page: string, redirect: string) {
 export function afterLogin(role: Identity | null, redirect = "") {
   if (!role) return withRedirect(pages.identity, redirect)
   const target = safeRedirect(redirect)
-  const requesterOnly = target === pages.teachers || target === pages.mine ||
+  const requesterOnly = target === pages.teachers || target === pages.mine || target.startsWith(pages.editor + "?") ||
     (target.startsWith(pages.teacher + "?") && !target.endsWith("&shared=1"))
   if (target && (!requesterOnly || role === "REQUESTER")) return target
   return role === "REQUESTER" ? pages.teachers : pages.requests

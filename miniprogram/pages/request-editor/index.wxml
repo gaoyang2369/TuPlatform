@@ -1,0 +1,56 @@
+<import src="../../templates/recommendations.wxml"/>
+<view class="detail">
+  <view wx:if="{{loading}}" class="bones"><view class="bone short"></view><view class="bone medium"></view></view>
+  <view wx:if="{{notice}}" class="success">{{notice}}</view>
+  <view wx:if="{{error}}" class="error">{{error}}
+    <button wx:if="{{!ready}}" class="link" bindtap="init">重新读取</button>
+    <button wx:for="{{errors}}" wx:key="key" class="link" bindtap="locate" data-key="{{item.key}}">{{item.label}} · {{item.text}} →</button></view>
+  <button wx:if="{{unknown}}" class="secondary" disabled="{{busy}}" bindtap="retry">重试同一次操作</button>
+  <button wx:if="{{refreshNeeded}}" class="secondary" bindtap="reload">读取已保存的进度</button>
+  <view wx:if="{{conflict}}" class="notice">保存版本已变化，当前输入仍保留。<button class="link" disabled="{{busy}}" bindtap="readLatest">读取最新草稿</button>
+    <block wx:if="{{hasLatest}}"><view wx:for="{{latestSummary}}" wx:key="label" class="prose">{{item.label}} · {{item.value}}</view>
+      <button class="secondary" bindtap="useLatest">载入最新内容</button><button wx:if="{{latestEditable}}" class="link" data-keep="yes" bindtap="useLatest">保留我的输入核对</button></block></view>
+  <block wx:if="{{ready && editing && !refreshNeeded}}">
+    <view class="title">发布需求</view><view class="choices"><text wx:for="{{steps}}" wx:key="*this" class="phase {{step === index + 1 ? 'on' : ''}}">{{index+1}}. {{item}}</text></view>
+    <view class="description section">填写后保存草稿，审核通过后公开。</view>
+    <view wx:if="{{step === 1}}" class="listing section form">
+      <label>需求标题<input class="field" type="text" maxlength="-1" value="{{form.title}}" data-key="title" disabled="{{(busy && !autoSaving) || unknown || refreshNeeded}}" bindinput="input"/></label>
+      <view wx:for="{{groups}}" wx:key="key" class="form-group"><view class="line">{{item.title}}</view>
+        <view class="choices"><button wx:for="{{item.options}}" wx:for-item="opt" wx:key="value" class="choice {{form[item.key] === opt.value ? 'selected' : ''}}" data-key="{{item.key}}" data-value="{{opt.value}}" disabled="{{(busy && !autoSaving) || unknown || refreshNeeded}}" bindtap="choice">{{opt.label}}</button></view></view>
+      <view wx:if="{{!groups[0].options.length}}" class="notice">当前暂无开放的服务类别，可以先保存草稿。</view>
+      <block wx:if="{{form.categoryCode === 'EXTRACURRICULAR_STUDY'}}"><label>年级<input class="field" type="text" maxlength="-1" value="{{form.grade}}" data-key="grade" disabled="{{(busy && !autoSaving) || unknown || refreshNeeded}}" bindinput="input"/></label><label>科目<input class="field" type="text" maxlength="-1" value="{{form.subject}}" data-key="subject" disabled="{{(busy && !autoSaving) || unknown || refreshNeeded}}" bindinput="input"/></label></block>
+      <label wx:if="{{form.serviceMode !== 'ONLINE' || form.exact_address}}">线下具体地址（选填）<input class="field" type="text" maxlength="-1" value="{{form.exact_address}}" data-key="exact_address" placeholder="楼栋、门牌等" disabled="{{(busy && !autoSaving) || unknown || refreshNeeded}}" bindinput="input"/></label>
+      <view wx:if="{{form.serviceMode !== 'ONLINE' || form.exact_address}}" class="meta">具体地址仅在本轮互选且双方授权有效时向老师展示。</view>
+      <label>目标与现状<textarea class="field" maxlength="-1" value="{{form.goal}}" data-key="goal" placeholder="请勿填写儿童实名、学校班级或联系方式" disabled="{{(busy && !autoSaving) || unknown || refreshNeeded}}" bindinput="input"/></label>
+    </view>
+    <view wx:elif="{{step === 2}}" class="listing section form">
+      <view class="facts"><label>预算下限（元/小时）<input class="field" type="digit" value="{{form.budgetMin}}" data-key="budgetMin" disabled="{{(busy && !autoSaving) || unknown || refreshNeeded}}" bindinput="input"/></label><label>预算上限（元/小时）<input class="field" type="digit" value="{{form.budgetMax}}" data-key="budgetMax" disabled="{{(busy && !autoSaving) || unknown || refreshNeeded}}" bindinput="input"/></label></view>
+      <label>单次时长（小时）<input class="field" type="digit" value="{{form.durationHours}}" data-key="durationHours" placeholder="0.5 至 8，以半小时为单位" disabled="{{(busy && !autoSaving) || unknown || refreshNeeded}}" bindinput="input"/></label>
+      <view class="form-group"><view class="line">频率</view><view class="choices"><button wx:for="{{frequencyOptions}}" wx:key="value" class="choice {{form.frequencyMode === item.value ? 'selected' : ''}}" data-key="frequencyMode" data-value="{{item.value}}" disabled="{{(busy && !autoSaving) || unknown || refreshNeeded}}" bindtap="choice">{{item.label}}</button></view></view>
+      <label wx:if="{{form.frequencyMode === 'PER_WEEK'}}">每周次数（1 至 14）<input class="field" type="number" value="{{form.frequencyCount}}" data-key="frequencyCount" disabled="{{(busy && !autoSaving) || unknown || refreshNeeded}}" bindinput="input"/></label>
+      <view class="form-group"><view class="line">可约时间</view><view class="choices"><button wx:for="{{availability}}" wx:key="value" class="choice {{form.availabilityMode === item.value ? 'selected' : ''}}" data-key="availabilityMode" data-value="{{item.value}}" disabled="{{(busy && !autoSaving) || unknown || refreshNeeded}}" bindtap="choice">{{item.label}}</button></view></view>
+      <block wx:if="{{form.availabilityMode === 'PREFERRED'}}"><view class="line">偏好日期</view><view class="choices"><button wx:for="{{days}}" wx:key="value" class="choice {{item.selected?'selected':''}}" data-key="preferredDays" data-value="{{item.value}}" disabled="{{(busy && !autoSaving) || unknown || refreshNeeded}}" bindtap="preferred">{{item.label}}</button></view>
+        <view class="line">偏好时段（可不限）</view><view class="choices"><button wx:for="{{periods}}" wx:key="value" class="choice {{item.selected?'selected':''}}" data-key="preferredPeriods" data-value="{{item.value}}" disabled="{{(busy && !autoSaving) || unknown || refreshNeeded}}" bindtap="preferred">{{item.label}}</button></view></block>
+      <block wx:if="{{form.availabilityMode === 'EXACT'}}"><view wx:for="{{form.availableSlots}}" wx:key="key" class="notice"><picker range="{{weekdayNames}}" value="{{item.weekday-1}}" data-i="{{index}}" data-key="weekday" bindchange="slot" disabled="{{(busy && !autoSaving) || unknown || refreshNeeded}}">星期 · {{weekdayNames[item.weekday-1]}} ▾</picker>
+        <view class="row"><input aria-label="开始时间" value="{{item.start}}" placeholder="09:00" data-key="start" data-i="{{index}}" bindinput="slot" disabled="{{(busy && !autoSaving) || unknown || refreshNeeded}}"/><text>至</text><input aria-label="结束时间" value="{{item.end}}" placeholder="10:00" data-key="end" data-i="{{index}}" bindinput="slot" disabled="{{(busy && !autoSaving) || unknown || refreshNeeded}}"/></view>
+        <button class="link" data-i="{{index}}" bindtap="removeSlot" disabled="{{(busy && !autoSaving) || unknown || refreshNeeded}}">移除此时段</button></view><button class="secondary" disabled="{{(busy && !autoSaving) || unknown || refreshNeeded || form.availableSlots.length >= 21}}" bindtap="addSlot">添加时段</button></block>
+      <label>时间备注（选填）<textarea class="field" maxlength="-1" value="{{form.availabilityNote}}" data-key="availabilityNote" disabled="{{(busy && !autoSaving) || unknown || refreshNeeded}}" bindinput="input"/></label>
+      <view class="form-group"><view class="line">期望开始日期（选填）</view><picker class="field" mode="date" value="{{form.expectedStartDate}}" data-key="expectedStartDate" bindchange="input" disabled="{{(busy && !autoSaving) || unknown || refreshNeeded}}">{{form.expectedStartDate || '时间可协商'}} ▾</picker><button wx:if="{{form.expectedStartDate}}" class="link" data-key="expectedStartDate" data-value="" bindtap="choice">清除日期</button></view>
+      <label>对老师的期待（选填）<textarea class="field" maxlength="-1" value="{{form.tutorExpectations}}" data-key="tutorExpectations" disabled="{{(busy && !autoSaving) || unknown || refreshNeeded}}" bindinput="input"/></label>
+    </view>
+    <view wx:else class="listing section"><view class="subtitle">预览需求</view><view class="summary"><view wx:for="{{preview}}" wx:key="label"><view class="meta">{{item.label}}</view><view class="prose">{{item.value}}</view></view></view>
+      <view class="line">本次发布声明</view><radio-group bindchange="declare"><label wx:for="{{declarations}}" wx:key="code"><radio value="{{item.code}}" checked="{{declaration === item.code}}" disabled="{{(busy && !autoSaving) || unknown || refreshNeeded}}"/>{{item.label}}</label></radio-group>
+      <block wx:if="{{policyNeeded}}"><view class="choices"><navigator class="link" url="/pages/policy/index">用户协议</navigator><navigator class="link" url="/pages/policy/index?privacy=1">隐私政策</navigator></view><checkbox-group bindchange="policy"><label><checkbox value="yes" checked="{{policies}}" disabled="{{(busy && !autoSaving) || unknown || refreshNeeded}}"/>我已阅读并同意用户协议与隐私政策</label></checkbox-group></block>
+    </view>
+    <view class="meta section">{{dirty ? '有待保存的修改' : savedAt ? '最近保存 · '+savedAt : '尚未保存'}}</view>
+    <view class="row"><button wx:if="{{step > 1}}" class="link" disabled="{{busy || unknown}}" bindtap="previous">上一步</button><button class="link" disabled="{{busy || unknown || conflict}}" bindtap="manual">保存草稿</button>
+      <button wx:if="{{step < 3}}" class="compact-primary" disabled="{{busy || unknown || conflict}}" bindtap="next">下一步</button><button wx:else class="compact-primary" disabled="{{busy || unknown || conflict}}" bindtap="submit">提交审核</button></view>
+  </block>
+  <view wx:elif="{{ready && !refreshNeeded}}" class="listing"><view class="row"><view class="title">需求进度</view><text class="pill">{{badge}}</text></view>
+    <view class="description">{{hint}}</view><view wx:if="{{feedback}}" class="error">审核反馈 · {{feedback}}</view>
+    <template wx:if="{{status === 'PENDING_REVIEW'}}" is="recommendations" data="{{rec:rec,id:id}}"/>
+    <view class="summary"><view wx:for="{{preview}}" wx:key="label"><view class="meta">{{item.label}}</view><view class="prose">{{item.value}}</view></view></view>
+    <button wx:if="{{submitted}}" class="link" bindtap="toggle">本次提交声明 {{expanded ? '▴' : '▾'}}</button><view wx:if="{{expanded}}" class="prose">{{submitted}}</view>
+    <button class="primary" bindtap="matches">查看候选与撮合</button><button wx:if="{{status === 'REJECTED' || status === 'EXPIRED'}}" class="secondary" disabled="{{busy || unknown || conflict}}" bindtap="revise">修改后重新提交</button>
+  </view><button class="link" disabled="{{busy}}" bindtap="leave">返回我的需求</button>
+</view>

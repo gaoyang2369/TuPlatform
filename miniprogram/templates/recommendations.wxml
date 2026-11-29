@@ -1,0 +1,6 @@
+<template name="recommendations"><view class="notice">
+  <view class="line">审核期间可联系这些本校老师</view>
+  <view wx:if="{{rec.error}}" class="error">{{rec.error}}<button class="link" data-id="{{id}}" catchtap="retryTeachers">重试推荐</button></view>
+  <view wx:elif="{{!rec}}" class="meta">正在读取…</view><view wx:elif="{{!rec.teachers.length}}" class="meta">暂时没有匹配的本校老师。</view>
+  <view wx:for="{{rec.teachers}}" wx:key="id" class="row" data-id="{{item.id}}" catchtap="teacher"><text class="line">{{item.displayName}}</text><text class="action">查看资料 →</text></view>
+</view></template>
