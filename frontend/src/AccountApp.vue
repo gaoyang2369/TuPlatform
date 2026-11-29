@@ -37,6 +37,7 @@ const sharedTeacherId = ref("");
 const matchId=ref<string|undefined>(),matchRequestId=ref<string|undefined>();
 const mobile = useMobileViewport();
 const screen = ref<Screen>("home");
+const activeTask = computed(() => screen.value === "contacts" ? "profile" : screen.value);
 const authScreen = computed(() => ["login", "register", "forgot", "registered", "verify", "reset"].includes(screen.value));
 const routeRevision = ref(0);
 const returnTarget = ref(safeReturn(new URLSearchParams(location.search).get("returnTo")));
@@ -447,7 +448,11 @@ function leaveCurrent(action:()=>void|Promise<void>){
   void action();
 }
 function showPublic(){if(!needsIdentity.value && screen.value!=="public")leaveCurrent(()=>{resetMessages();navigate("public");});}
-function showContacts(){if(screen.value!=="contacts")leaveCurrent(()=>{resetMessages();navigate("contacts", {returnTo:safeReturn(location.pathname+location.search)});});}
+function showContacts() {
+  if (screen.value === "contacts") return;
+  const returnTo = screen.value === "profile" ? undefined : safeReturn(location.pathname + location.search);
+  leaveCurrent(() => { resetMessages(); navigate("contacts", { returnTo }); });
+}
 function openAdmin(){ window.location.assign("/admin"); }
 function showReview(){if(screen.value!=="review")leaveCurrent(()=>{resetMessages();navigate("review");});}
 function showTeachers(){if(screen.value!=="teachers")leaveCurrent(()=>{resetMessages();navigate("teachers");});}
@@ -502,9 +507,9 @@ onBeforeUnmount(() => { pendingRead++;clearInterval(pendingTimer);stopHistory?.(
           <nav v-if="!booting && !needsIdentity" aria-label="主要任务" class="task-nav flex min-w-0 items-center gap-1 md:overflow-x-auto md:rounded-2xl md:[scrollbar-width:none]">
             <button v-for="tab in navItems" :key="tab.view" type="button" :aria-label="tab.label"
               :aria-description="tab.view==='matches' && pendingReplies ? `有${pendingReplies}条意向等待你回应` : undefined"
-              :aria-current="screen===tab.view ? 'page' : undefined" :disabled="busy" @click="tab.go()"
+              :aria-current="activeTask===tab.view ? 'page' : undefined" :disabled="busy" @click="tab.go()"
               class="relative inline-flex min-h-12 flex-1 max-md:flex-col md:min-h-11 items-center justify-center gap-1 rounded-xl px-1 text-sm font-medium text-secondary-foreground hover:bg-slate-100 focus-visible:outline-primary aria-[current=page]:text-primary md:flex-none md:gap-1.5 md:px-2 lg:px-3.5">
-              <motion.span v-if="screen===tab.view" layout-id="active-task" :transition="{ duration: reduceMotion ? 0 : 0.2 }" class="absolute inset-0 rounded-xl bg-blue-50" />
+              <motion.span v-if="activeTask===tab.view" layout-id="active-task" :transition="{ duration: reduceMotion ? 0 : 0.2 }" class="absolute inset-0 rounded-xl bg-blue-50" />
               <component :is="tab.icon" class="relative size-[18px]" aria-hidden="true"/>
               <span class="relative whitespace-nowrap">{{ tab.label }}</span>
               <small v-if="tab.view==='matches' && pendingReplies" aria-hidden="true" class="relative max-md:absolute max-md:top-0 max-md:left-[calc(50%+0.5rem)] rounded-full bg-blue-100 px-1.5 text-xs text-primary"><span class="sr-only lg:not-sr-only">待回应 </span>{{ pendingReplies }}</small>
@@ -632,7 +637,7 @@ onBeforeUnmount(() => { pendingRead++;clearInterval(pendingTimer);stopHistory?.(
         <section v-else-if="['profile','contacts'].includes(screen)" class="mx-auto max-w-4xl">
           <nav class="profile-sections mb-4 flex w-fit max-w-full flex-wrap rounded-2xl border border-border bg-card p-1" aria-label="个人资料栏目">
             <button v-for="tab in profileSections" :key="tab.key" type="button" :aria-current="screen==='profile' && profileSection===tab.key ? 'page' : undefined" :disabled="busy" @click="selectProfileSection(tab.key)">{{ tab.label }}</button>
-            <button type="button" :aria-current="screen==='contacts' ? 'page' : undefined" :disabled="busy" @click="showContacts">私密联系方式</button>
+            <button type="button" aria-label="私密联系方式" :aria-current="screen==='contacts' ? 'page' : undefined" :disabled="busy" @click="showContacts">联系方式</button>
           </nav>
           <PrivateContacts v-if="screen==='contacts'&&me?.businessIdentity" ref="contactsRef" :key="me.id" @expired="draftSessionExpired" />
           <template v-else>
@@ -661,10 +666,10 @@ onBeforeUnmount(() => { pendingRead++;clearInterval(pendingTimer);stopHistory?.(
               <template v-if="profileSection==='basic'">
                 <section :class="isTutor ? 'resume-section' : 'space-y-4'">
                   <h2 v-if="isTutor">基本信息</h2>
-                  <div :class="isTutor ? 'grid grid-cols-[4rem_minmax(0,1fr)] items-center gap-4 sm:grid-cols-2' : 'space-y-4'">
+                  <div :class="isTutor ? 'grid grid-cols-[4rem_minmax(0,1fr)] items-center gap-4 sm:grid-cols-[auto_minmax(0,1fr)] sm:gap-6' : 'space-y-4'">
                     <AvatarUploader v-if="me" :key="me.id" :url="me.avatar_url" :name="accountName" :account-id="me.id" :teacher="isTutor" :embedded="isTutor" :disabled="busy"
                       @uploading="busy = $event" @uploaded="updateAvatar" @expired="draftSessionExpired"/>
-                    <label for="field-displayName" :class="!isTutor && 'resume-section'">展示名 <span class="ml-2 text-xs font-normal text-muted-foreground">{{ isTutor && !isPublic ? '公开前必填' : '必填' }}</span>
+                    <label for="field-displayName" :class="isTutor ? '[.col-span-full+&]:col-span-full' : 'resume-section'">展示名 <span class="ml-2 text-xs font-normal text-muted-foreground">{{ isTutor && !isPublic ? '公开前必填' : '必填' }}</span>
                       <input id="field-displayName" v-model="form.displayName" autocomplete="nickname" :required="!isTutor || isPublic" :aria-invalid="!!fieldErrors.displayName"><small>{{ codePointLength(form.displayName) }}/30</small>
                     </label>
                   </div>
@@ -693,12 +698,15 @@ onBeforeUnmount(() => { pendingRead++;clearInterval(pendingTimer);stopHistory?.(
                   <label>{{ profile.teacher?.resumePdfUrl ? '替换' : '选择' }} PDF（最大 5 MB）<input type="file" accept=".pdf,application/pdf" :disabled="conflict" @change="selectResume"></label>
                 </section>
               </template>
-              <div class="flex flex-wrap items-center gap-2">
-                <Button type="submit" class="h-11 rounded-xl" :disabled="conflict">{{ busy ? '正在处理…' : isPublic ? '保存更改' : '保存资料' }}</Button>
-                <Button v-if="isTutor && !isPublic" type="button" variant="secondary" class="h-11 rounded-xl" :disabled="dirty || conflict" @click="preview = true">预览并公开</Button>
-                <span v-if="dirty" class="inline-flex items-center gap-2 text-sm text-muted-foreground"><i aria-hidden="true" class="size-2 rounded-full bg-primary"/>有未保存的修改</span>
-              </div>
               <ul v-if="Object.keys(fieldErrors).length" aria-label="填写错误" class="space-y-1 rounded-xl bg-red-50 p-4 text-sm text-red-800"><li v-for="(message, field) in fieldErrors" :key="field"><a :href="'#field-' + field" class="inline-flex min-h-11 items-center underline" @click.prevent="focusProfileField(field)">{{ message }}</a></li></ul>
+              <div class="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-border bg-card p-3 shadow-sm sm:px-5"
+                :class="dirty && 'sticky bottom-[var(--mobile-nav-height,0px)] z-10 border-blue-200 md:bottom-2'">
+                <span role="status" class="inline-flex items-center gap-2 text-sm text-secondary-foreground"><i aria-hidden="true" class="size-2 rounded-full" :class="dirty ? 'bg-neighborhood-orange' : 'bg-slate-400'"/>{{ dirty ? '有未保存的修改' : '所有修改已保存' }}</span>
+                <div class="ml-auto flex flex-wrap gap-2">
+                  <Button type="submit" class="h-11 rounded-xl" :disabled="conflict">{{ busy ? '正在处理…' : isPublic ? '保存更改' : '保存资料' }}</Button>
+                  <Button v-if="isTutor && !isPublic" type="button" variant="secondary" class="h-11 rounded-xl" :disabled="dirty || conflict" @click="preview = true">预览并公开</Button>
+                </div>
+              </div>
             </fieldset></form>
           </template>
           </template>

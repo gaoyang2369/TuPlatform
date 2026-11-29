@@ -25,6 +25,7 @@ for (const identity of ["REQUESTER", "TUTOR"] as const) {
         return route.fulfill({ json: saved });
       }
       if (endpoint === "/me/profile") return route.fulfill({ json: saved });
+      if (endpoint === "/me/contacts") return route.fulfill({ json: { version: 0, phone: null, wechat: null } });
       if (endpoint === "/verifications") return route.fulfill({ json: [] });
       if (endpoint === "/profile-options") return route.fulfill({ json: { categoryCodes: [], serviceModes: [], areaCodes: [] } });
       if (endpoint === "/publishing-options") return route.fulfill({ json: { categories: [], streets: [], serviceModes: [] } });
@@ -38,7 +39,41 @@ for (const identity of ["REQUESTER", "TUTOR"] as const) {
     if (tutor) {
       await expect(sections.getByRole("button", { name: "学籍认证" })).toHaveAttribute("aria-current", "page");
       await expect(page.getByRole("heading", {name:"本校学籍与资质认证"})).toBeFocused();
+      const school = page.getByRole("article").filter({ has: page.getByRole("heading", { name: "本校学籍", exact: true }) });
+      const submitSchool = school.getByRole("button", { name: "提交本校学籍认证" });
+      if (testInfo.project.name === "desktop") {
+        expect((await submitSchool.boundingBox())!.y).toBe((await page.getByRole("button", { name: "提交技能证书认证" }).boundingBox())!.y);
+      }
+      const picker = school.getByLabel("选择本校学籍材料");
+      const chooser = page.waitForEvent("filechooser");
+      await picker.press("Enter");
+      await (await chooser).setFiles(path.join(import.meta.dirname, "fixtures/resume.pdf"));
+      await expect(school.getByText("重新选择")).toBeVisible();
+      await expect(school.getByRole("status")).toHaveText("resume.pdf");
+      await expect(submitSchool).toBeDisabled();
+      await school.getByRole("checkbox", { name: "我已阅读并同意《用户服务协议》与《隐私保护政策》", exact: true }).check();
+      await expect(submitSchool).toBeEnabled();
       await sections.getByRole("button", {name:"基本资料"}).click();
+      if (testInfo.project.name === "mobile-width") await page.setViewportSize({ width: 360, height: 844 });
+      const contactsTab = sections.getByRole("button", { name: "私密联系方式" });
+      await expect(contactsTab).toHaveText("联系方式");
+      await sections.scrollIntoViewIfNeeded();
+      await page.evaluate(() => window.scrollTo(0, 0));
+      const tabsTop = (await sections.boundingBox())!.y;
+      expect((await contactsTab.boundingBox())!.y).toBe((await sections.getByRole("button").first().boundingBox())!.y);
+      await contactsTab.click();
+      await expect(contactsTab).toHaveAttribute("aria-current", "page");
+      await expect(page.getByRole("navigation", { name: "主要任务" }).getByRole("button", { name: "我的资料" })).toHaveAttribute("aria-current", "page");
+      await expect(page.getByRole("button", { name: "返回刚才查看的页面" })).toHaveCount(0);
+      expect(new URL(page.url()).searchParams.has("returnTo")).toBe(false);
+      expect((await sections.boundingBox())!.y).toBe(tabsTop);
+      await sections.getByRole("button", { name: "基本资料" }).click();
+      await expect(page.getByText("所有修改已保存", { exact: true })).toBeVisible();
+      const avatar = (await page.getByRole("button", { name: "更换头像" }).boundingBox())!;
+      const nameField = (await page.locator("#field-displayName").boundingBox())!;
+      const gap = nameField.x - avatar.x - avatar.width;
+      expect(gap).toBeGreaterThanOrEqual(16);
+      expect(gap).toBeLessThan(100);
     }
     const navigation = page.getByRole("navigation", { name: "主要任务" });
     const profileTab = page.getByRole("navigation", { name: "个人资料栏目" }).getByRole("button", { name: "基本资料", exact: true });
@@ -47,6 +82,7 @@ for (const identity of ["REQUESTER", "TUTOR"] as const) {
     if (tutor) {
       const resumeTab = sections.getByRole("button", { name: "案例与简历" });
       await resumeTab.click();
+      await expect(page.getByText("有未保存的修改", { exact: true })).toBeInViewport();
       await page.getByLabel("辅导内容").fill("更新后的案例");
       await sections.getByRole("button", { name: "学籍认证" }).click();
       await resumeTab.click();

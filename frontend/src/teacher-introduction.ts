@@ -38,6 +38,13 @@ export function comparableText(text: string) {
   return text.normalize("NFKC").replace(/[\s\p{P}]+/gu, "").toLowerCase();
 }
 
+export function remainingCategories(categories: string[], subjects: string[]) {
+  const subjectNames = new Set(subjects.flatMap(subject =>
+    subject.normalize("NFKC").split(/[\/、,\s]+/).map(comparableText)
+  ));
+  return categories.filter(name => !subjectNames.has(comparableText(name)));
+}
+
 export function compactTeachingText(direction: string, grades: string[], subjects: string[]) {
   const directionKey = comparableText(direction);
   // Keep the fuller subject when a short direction is already part of its name.

@@ -51,6 +51,12 @@ for(const identity of ["REQUESTER","TUTOR"] as const) {
     await leaveDialog.getByRole("button",{name:"放弃并离开",exact:true}).click();
     await expect(page.locator("#field-displayName")).toBeVisible();await expect(page.locator("#contact-phone")).toHaveCount(0);
     expect(contactWrites).toBe(0);expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true);
+    await nav.getByRole("button", { name: target, exact: true }).click();
+    const discoveryUrl = page.url();
+    await entry.click();
+    await menu.getByRole("button", { name: "私密联系方式", exact: true }).click();
+    await page.getByRole("button", { name: "返回刚才查看的页面" }).click();
+    await expect(page).toHaveURL(discoveryUrl);
   });
 }
 
@@ -60,7 +66,7 @@ test("浏览列表每页10条、组合筛选与详情返回保留页码",async({
   await page.route("**/api/v1/**",async route=>{
     const url=new URL(route.request().url()),endpoint=url.pathname.replace("/api/v1","");
     if(endpoint==="/me")return route.fulfill({status:401,json:{code:"LOGIN_REQUIRED",message:"请先登录"}});
-    if(endpoint==="/publishing-options")return route.fulfill({json:{categories:["DRAWING","EXTRACURRICULAR_STUDY"],districts:[{code:"SZ_PINGSHAN",label:"坪山区"}],serviceModes:["ONLINE","OFFLINE"]}});
+    if(endpoint==="/publishing-options")return route.fulfill({json:{categories:["DRAWING","DANCE","EXTRACURRICULAR_STUDY","OTHER_SKILL"],districts:[{code:"SZ_PINGSHAN",label:"坪山区"}],serviceModes:["ONLINE","OFFLINE"]}});
     if(endpoint==="/public/requests"){
       queries.push(url.searchParams);
       const filtered=data.filter(item=>(!url.searchParams.get("grade")||item.grade===url.searchParams.get("grade"))&&(!url.searchParams.get("subject")||item.subject.includes(url.searchParams.get("subject")!))&&(!url.searchParams.get("categoryCode")||item.categoryCode===url.searchParams.get("categoryCode")));
@@ -73,6 +79,16 @@ test("浏览列表每页10条、组合筛选与详情返回保留页码",async({
   await page.goto("/");await page.getByRole("button",{name:"浏览需求",exact:true}).click();
   const cards=page.locator(".request-card"),paging=page.getByRole("navigation",{name:"需求分页"});
   await expect(cards).toHaveCount(10);await expect(paging.getByRole("button",{name:"上一页"})).toBeDisabled();await expect(page.getByRole("button",{name:"加载更多需求"})).toHaveCount(0);
+  await expect(cards.first()).toContainText("坪山街道 · 线下");
+  await expect(cards.first()).not.toContainText("坪山片区");
+  const categories = page.getByRole("group", { name: "教学类别" });
+  const fade = categories.locator("+ span[aria-hidden]");
+  if (info.project.name === "mobile-width") {
+    await expect(fade).toBeVisible();
+    await expect(fade).toHaveCSS("pointer-events", "none");
+    await categories.evaluate(el => el.scrollTo({ left: el.scrollWidth, behavior: "instant" }));
+  }
+  await expect(fade).toBeHidden();
   await paging.getByRole("button",{name:"下一页"}).click();await expect(paging).toContainText("第 2 页");await expect(cards.first()).toContainText("分页需求 11");await expect(page.getByRole("heading",{name:"分页需求 01",exact:true})).toHaveCount(0);
   await paging.getByRole("button",{name:"下一页"}).click();await expect(cards).toHaveCount(3);await expect(paging).toContainText("第 3 页");await expect(paging.getByRole("button",{name:"下一页"})).toBeDisabled();
   await paging.getByRole("button",{name:"上一页"}).click();await expect(cards).toHaveCount(10);
@@ -82,6 +98,7 @@ test("浏览列表每页10条、组合筛选与详情返回保留页码",async({
   await expect(drawer.getByRole("alert")).toContainText("暂时无法读取需求");
   await drawer.getByRole("button",{name:"重新读取",exact:true}).click();
   await expect(drawer.getByRole("heading",{name:"分页需求 11",exact:true})).toBeVisible();
+  await expect(drawer.locator("dl").getByText("线下 · 坪山街道", { exact: true })).toBeVisible();
   await expect(drawer.getByRole("button",{name:/返回需求列表|刷新需求|重新读取/})).toHaveCount(0);
   await drawer.getByRole("button",{name:"关闭",exact:true}).click();
   await expect(drawer).not.toBeVisible();await expect(paging).toContainText("第 2 页");

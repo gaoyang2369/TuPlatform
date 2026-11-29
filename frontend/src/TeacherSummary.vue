@@ -4,7 +4,7 @@ import TeacherRating from "./TeacherRating.vue";
 import { computed } from "vue";
 import { BadgeCheck, MapPin, Clock3, Info, BookOpen, GraduationCap, Monitor, ArrowRight, Sparkles, FileText } from "@lucide/vue";
 import { moneyText } from "./discovery-display";
-import { comparableText, compactTeachingText, teachingIntroduction } from "./teacher-introduction";
+import { comparableText, compactTeachingText, remainingCategories, teachingIntroduction } from "./teacher-introduction";
 import type { PublicTeacher } from "./match-types";
 import { categoryNames, areaNames, modeNames } from "./request-display";
 
@@ -30,7 +30,7 @@ const categories = computed(() => props.teacher.categoryCodes.map(code => catego
 const modes = computed(() => props.teacher.serviceModes.map(code => modeNames[code] || code).join("/"));
 const streets = computed(() => props.teacher.areaCodes.map(code => areaNames[code] || code).join("/"));
 const serviceLine = computed(() => {
-  const labels = categories.value.filter(name => !cardSubjects.value.includes(name));
+  const labels = remainingCategories(categories.value, cardSubjects.value);
   return [labels.join("/"), streets.value && streets.value + "街道", modes.value].filter(Boolean).join(" · ");
 });
 const showExperience = computed(() => props.teacher.yearsExp &&

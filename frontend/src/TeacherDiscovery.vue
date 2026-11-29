@@ -42,12 +42,15 @@ const toggles = [
 ] as const;
 const moreCount = computed(() => toggles.filter(option => filters.value[option.key]).length);
 const moreOpen = ref(false);
+const moreTrigger = ref<InstanceType<typeof Button>>();
 const hasFilters = computed(() => Object.values(filterQuery(filters.value)).some(Boolean));
 
 function dismissMore(event: KeyboardEvent) {
   if (!moreOpen.value) return;
+  event.preventDefault();
   event.stopPropagation();
   moreOpen.value = false;
+  moreTrigger.value?.$el.focus({ preventScroll: true });
 }
 
 function failure(e: unknown) {
@@ -84,11 +87,11 @@ watch(() => detail.value?.id, id => { if (id) track("open_teacher_detail"); });
           @update:grade="apply({ ...filters, grade: $event })" @update:subject="apply({ ...filters, subject: $event })"/>
         <Popover v-model:open="moreOpen">
           <PopoverTrigger as-child>
-            <Button variant="outline" class="min-h-11 gap-1 rounded-xl bg-white has-[>svg]:px-2" @keydown.esc="dismissMore">
+            <Button ref="moreTrigger" variant="outline" class="min-h-11 gap-1 rounded-xl bg-white has-[>svg]:px-2" @keydown.esc="dismissMore">
               <SlidersHorizontal/>更多筛选<span v-if="moreCount" class="rounded-full bg-blue-50 px-1.5 text-xs font-semibold text-primary">{{ moreCount }}</span>
             </Button>
           </PopoverTrigger>
-          <PopoverContent align="end" class="w-48 rounded-2xl p-2" @keydown.esc="dismissMore">
+          <PopoverContent align="end" class="w-48 rounded-2xl p-2" @escape-key-down="dismissMore">
             <label v-for="option in toggles" :key="option.key" class="relative flex min-h-11 cursor-pointer items-center gap-2 rounded-lg px-2 text-sm hover:bg-slate-50">
               <input type="checkbox" role="switch" :checked="filters[option.key]" class="peer absolute inset-0 size-full cursor-pointer opacity-0" @change="apply({ ...filters, [option.key]: !filters[option.key] })"/>
               <component :is="option.icon" class="size-4 text-muted-foreground"/>{{ option.label }}

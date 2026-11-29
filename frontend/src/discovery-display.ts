@@ -3,6 +3,16 @@ import { weekdayNames, minuteText } from "./request-display.ts";
 export function moneyText(value: unknown): string {
   return String(value ?? "").replace(/(\.\d*?[1-9])0+$/, "$1").replace(/\.0+$/, "");
 }
+
+export function requestPlace(street: string, areaHint: string): string {
+  const base = (label: string) => label.trim().replace(/(?:街道|片区|区)$/, "").trim();
+  const streetName = base(street), areaName = base(areaHint);
+  if (streetName && areaName) {
+    if (streetName.includes(areaName)) return street;
+    if (areaName.includes(streetName)) return areaHint;
+  }
+  return [street, areaHint].filter(Boolean).join(" · ");
+}
 export function timeSummary(fields: Record<string, unknown>): string {
   const pref = fields.availabilityPreference as { mode?: string; weekdays?: number[]; periods?: string[] } | undefined;
   const slots = fields.availableSlots as { weekday: number; startMinute: number; endMinute: number }[] | undefined;

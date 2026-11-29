@@ -145,7 +145,7 @@ onBeforeUnmount(clearCrop);
       <input ref="picker" type="file" hidden accept="image/jpeg,image/png,image/webp" aria-label="选择头像文件" @change="selectFile">
       <Button v-if="!embedded" as-child variant="outline" class="min-h-11"><button ref="chooseButton" type="button" :disabled="disabled || saving" @click="picker?.click()"><Camera/>选择图片</button></Button>
     </div>
-    <p v-if="embedded" class="sr-only text-xs text-muted-foreground sm:not-sr-only">JPG、PNG、WebP · 最大 2 MB</p>
+    <p v-if="embedded" class="sr-only text-xs text-muted-foreground sm:not-sr-only">JPG、PNG、WebP<br>最大 2 MB</p>
     <div v-if="loading" role="status"><Skeleton class="aspect-square w-44 rounded-xl"/><span class="sr-only">正在读取图片</span></div>
     <Dialog :open="editing && mobile" @update:open="value => { if (!value) cancelCrop(); }">
       <component v-if="editing" :is="mobile ? DialogContent : 'div'"

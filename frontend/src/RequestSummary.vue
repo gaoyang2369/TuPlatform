@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed } from "vue";
 import { ArrowRight, BookOpen, CalendarClock, Clock3, MapPin, Monitor, Users, UserRound } from "@lucide/vue";
-import { moneyText, timeSummary } from "./discovery-display";
+import { moneyText, requestPlace, timeSummary } from "./discovery-display";
 import { categoryNames, areaNames, stageNames, modeNames, weekdayNames, minuteText } from "./request-display";
 const props = defineProps<{ fields: Record<string, unknown>; displayName?: string; compact?: boolean; openDisabled?: boolean; districtLabel?: string }>();
 const emit = defineEmits<{ open: [event: MouseEvent] }>();
@@ -11,7 +11,7 @@ const audience = computed(() => study.value ? [text("grade"), text("subject")].f
 const category = computed(() => categoryNames[text("categoryCode")] || text("categoryCode"));
 const mode = computed(() => modeNames[text("serviceMode")]);
 const street = computed(() => text("street") || (areaNames[text("areaCode")] ? areaNames[text("areaCode")] + "街道" : ""));
-const place = computed(() => [street.value, text("area_hint")].filter(Boolean).join(" · ") || (mode.value === "线上" ? "" : props.districtLabel));
+const place = computed(() => requestPlace(street.value, text("area_hint")) || (mode.value === "线上" ? "" : props.districtLabel));
 const budget = computed(() => {
   const min = moneyText(props.fields.budgetMin), max = moneyText(props.fields.budgetMax);
   if (!min && !max) return "待补充";
@@ -35,7 +35,7 @@ const facts = computed(() => {
   return [
     { label: study.value ? "年级与科目" : "服务对象", icon: BookOpen, lines: [audience.value || "待补充", category.value] },
     { label: "授课安排", icon: Clock3, lines: [frequency, text("durationHours") ? text("durationHours") + " 小时/次" : "时长待补充"] },
-    { label: "方式与地点", icon: props.fields.serviceMode === "ONLINE" ? Monitor : Users, lines: [mode.value, street.value, text("area_hint")].filter(Boolean) },
+    { label: "方式与地点", icon: props.fields.serviceMode === "ONLINE" ? Monitor : Users, lines: [mode.value, place.value] },
     { label: "可约时间", icon: CalendarClock, lines: [time.value, text("expectedStartDate") && "期望开始 " + text("expectedStartDate")] },
   ];
 });
@@ -45,7 +45,7 @@ const facts = computed(() => {
     <div class="flex flex-wrap items-start justify-between gap-x-3 gap-y-2">
       <div class="min-w-28 flex-1 space-y-1">
         <span v-if="compact && category" class="text-xs font-semibold text-muted-foreground">{{ category }}</span>
-        <h2 class="text-xl leading-snug font-bold">{{ fields.title || '未填写标题' }}</h2>
+        <h2 class="text-xl leading-snug font-bold text-balance">{{ fields.title || '未填写标题' }}</h2>
       </div>
       <div class="max-w-full text-right" aria-label="预算"><strong class="block text-xl leading-tight font-bold tabular-nums">{{ budget }}</strong><span class="text-xs text-muted-foreground">元/小时</span></div>
     </div>
@@ -64,10 +64,10 @@ const facts = computed(() => {
     <template v-else>
       <div v-if="displayName" class="flex flex-wrap items-center gap-2 text-sm text-secondary-foreground"><span>发布者：{{ displayName }}</span><slot name="publisher-credit"/></div>
       <section class="space-y-2"><h3 class="text-xs font-semibold text-slate-500">目标与现状</h3><p v-for="(paragraph, i) in (text('goal') || '待补充').split(/\n+/)" :key="i" class="text-[15px] leading-7">{{ paragraph }}</p></section>
-      <dl class="grid grid-cols-2 gap-3">
-        <div v-for="fact in facts" :key="fact.label" class="min-w-0 rounded-xl bg-slate-50 p-3.5">
-          <dt class="flex items-center gap-1.5 text-xs font-semibold text-slate-500"><component :is="fact.icon" class="size-3.5"/>{{ fact.label }}</dt>
-          <dd class="mt-1 whitespace-pre-line text-[15px]">{{ fact.lines.filter(Boolean).join(' · ') || '待补充' }}</dd>
+      <dl class="grid grid-cols-2 gap-x-4 gap-y-3 rounded-xl bg-slate-50 p-4">
+        <div v-for="fact in facts" :key="fact.label" class="min-w-0">
+          <dt class="mb-0.5 flex items-center gap-1.5 text-xs font-semibold text-slate-500"><component :is="fact.icon" class="size-3.5"/>{{ fact.label }}</dt>
+          <dd class="whitespace-pre-line text-[15px] font-medium">{{ fact.lines.filter(Boolean).join(' · ') || '待补充' }}</dd>
         </div>
       </dl>
       <section v-for="[label, value] in [['时间备注', text('availabilityNote')], ['对老师的期待', text('tutorExpectations')]].filter(([,v]) => v)" :key="label" class="space-y-1.5">
