@@ -1,0 +1,25 @@
+<view wx:if="{{tutor || request}}" class="dock">
+  <button class="secondary" open-type="share">{{teacher ? '分享名片' : '转发需求'}}</button>
+  <button wx:if="{{!role || (teacher ? role === 'REQUESTER' : role === 'TUTOR')}}" bindtap="open">{{!logged ? (teacher ? '登录后邀请这位老师' : '登录后以老师身份投递') : !role ? '选择身份' : teacher ? '邀请这位老师' : '发出意向'}}</button>
+</view>
+<view wx:if="{{opened}}" class="mask" bindtap="close"><view class="sheet" catchtap="noop">
+  <view class="subtitle">{{teacher ? '邀请' + tutor.title : '投递意向'}}</view>
+  <view wx:if="{{!teacher}}" class="description">{{request.title}}</view>
+  <view wx:if="{{busy && !ready}}" class="skeleton">正在处理…</view>
+  <block wx:if="{{ready || unknown}}">
+    <label wx:if="{{teacher}}">留言（选填）<textarea value="{{introduction}}" bindinput="intro" maxlength="500" placeholder="想了解哪些课程或时段？" disabled="{{busy || unknown}}"/></label>
+    <view wx:if="{{contacts}}" class="notice">
+      <block wx:if="{{contacts.phone || contacts.wechat}}">
+        <view>{{teacher ? '发送邀请' : '确认投递'}}即同意在双方互选且同意仍有效时，向对方分享本次核对的联系方式。</view>
+        <view wx:if="{{contacts.phone}}">本人手机　{{contacts.phone}}</view><view wx:if="{{contacts.wechat}}">本人微信　{{contacts.wechat}}</view>
+      </block>
+      <block wx:else><view>你还没有填写联系方式，仍可发送意向。互选后填写并重新同意，才会交换。</view>
+        <button wx:if="{{!busy && !unknown}}" class="link" bindtap="profile" data-contacts="1">前往填写</button></block>
+    </view>
+  </block>
+  <view wx:if="{{formError}}" class="error">{{formError}}</view>
+  <button wx:if="{{needsProfile}}" class="secondary" bindtap="profile">{{teacher ? '完善本人展示名' : '完善并公开本人资料'}}</button>
+  <button wx:if="{{ready || unknown}}" bindtap="send" disabled="{{busy}}" loading="{{busy}}">{{unknown ? '重试同一次意向' : teacher ? '发送邀请' : '确认投递'}}</button>
+  <button wx:elif="{{formError}}" class="secondary" bindtap="reread" disabled="{{busy}}">重新读取并核对</button>
+  <button wx:if="{{!unknown}}" class="link" bindtap="close" disabled="{{busy}}">取消</button>
+</view></view>

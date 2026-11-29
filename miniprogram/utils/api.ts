@@ -1,5 +1,6 @@
 import { API_BASE_URL } from "./config"
 import { storage } from "./storage"
+import { safeRedirect } from "./auth-flow"
 
 type Method = "GET" | "POST" | "PUT" | "DELETE"
 type Body = string | Record<string, unknown> | ArrayBuffer
@@ -69,5 +70,12 @@ export class ApiClient {
 }
 
 export const api = new ApiClient(wxTransport, storage, () => {
-  wx.reLaunch({ url: "/pages/login/index?expired=1" })
+  const stack = getCurrentPages()
+  const current = stack[stack.length - 1]
+  let target = current ? "/" + current.route : ""
+  if (current?.options?.id) {
+    target += "?id=" + encodeURIComponent(current.options.id) + (current.options.shared === "1" ? "&shared=1" : "")
+  } else if (current?.options?.matchId) target += "?matchId=" + encodeURIComponent(current.options.matchId)
+  const redirect = safeRedirect(target)
+  wx.reLaunch({ url: "/pages/login/index?expired=1" + (redirect ? "&redirect=" + encodeURIComponent(redirect) : "") })
 })

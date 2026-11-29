@@ -124,6 +124,31 @@ class AccountDatabaseTest {
     }
     @Autowired ResumeService resumes;
 
+    @Test void nativeResendRequiresOriginalRegistrationProofAndRecoveryUsesEmail() throws Exception {
+        String name = "mini_" + UUID.randomUUID().toString().replace("-", "").substring(0, 10);
+        String email = name + "@example.invalid";
+        var mapper = new com.fasterxml.jackson.databind.ObjectMapper();
+        var registration = mvc.perform(post("/api/v1/auth/register").header("X-Client-Type","miniprogram")
+            .contentType("application/json").content(mapper.writeValueAsBytes(new RegisterBody(name,password,email,true,true))))
+            .andExpect(status().isCreated()).andReturn().getResponse();
+        var receipt = mapper.readTree(registration.getContentAsByteArray());
+        String flow = receipt.path("registrationFlowId").asText();
+        created.add(db.queryForObject("SELECT id FROM accounts WHERE registration_flow_id=?", UUID.class, UUID.fromString(flow)));
+        String proof = receipt.path("registrationContext").asText();
+        for (String value : List.of("", "a".repeat(43), proof)) {
+            var result = mvc.perform(post("/api/v1/auth/resend-verification").header("X-Client-Type","miniprogram")
+                .contentType("application/json").content(mapper.writeValueAsBytes(new AuthController.MiniResendBody(flow,value))));
+            if (value.equals(proof)) result.andExpect(status().isOk()).andExpect(jsonPath("$.accepted").value(true));
+            else result.andExpect(status().isUnprocessableEntity()).andExpect(jsonPath("$.code").value("REGISTRATION_CONTEXT_INVALID"));
+        }
+        assertEquals(true,auth.inspect(verificationToken,null).get("requiresRegistrationPassword"));
+        auth.verify(new VerifyBody(verificationToken,password),null);
+        mvc.perform(post("/api/v1/auth/forgot-password").header("X-Client-Type","miniprogram")
+            .contentType("application/json").content(mapper.writeValueAsBytes(new ForgotBody(email))))
+            .andExpect(status().isAccepted());
+        assertNotNull(resetToken);
+    }
+
     @Test void proofsRemainPrivateAcrossRejectionResubmissionAndApproval(@TempDir Path directory) throws Exception {
         var tutor = user("TUTOR");
         var parent = user("REQUESTER");

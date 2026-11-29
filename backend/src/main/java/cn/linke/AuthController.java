@@ -50,6 +50,9 @@ class AuthController {
     Map<String, Object> register(@RequestBody RegisterBody body, HttpServletRequest req, HttpServletResponse res) {
         limit(req, "register", body.email(), 5);
         Registration r = auth.register(body);
+        if (SecurityConfig.nativeRegistrationRequest(req))
+            return Map.of("registrationFlowId", r.registrationFlowId(), "registrationContext", r.context(),
+                "emailVerificationRequired", true, "mailAccepted", r.mailAccepted());
         cookie(res, "LK_REGISTRATION", r.context(), Duration.ofDays(7));
         return Map.of("registrationFlowId", r.registrationFlowId(), "emailVerificationRequired", true, "mailAccepted", r.mailAccepted());
     }
@@ -61,8 +64,15 @@ class AuthController {
         cookie(res, "LK_REGISTRATION", "", Duration.ZERO); return Map.of("verified", true, "loginRequired", true);
     }
     @PostMapping("/auth/email-verification/resend") Map<String, Object> resend(@RequestBody ResendBody body, HttpServletRequest req) {
-        limit(req, "resend", body.registrationFlowId(), 3);
-        return Map.of("accepted", auth.resend(body.registrationFlowId(), cookie(req, "LK_REGISTRATION")));
+        return resendVerification(body.registrationFlowId(), cookie(req, "LK_REGISTRATION"), req);
+    }
+    record MiniResendBody(String registrationFlowId, String registrationContext) {}
+    @PostMapping("/auth/resend-verification") Map<String, Object> miniResend(@RequestBody MiniResendBody body, HttpServletRequest req) {
+        return resendVerification(body.registrationFlowId(), body.registrationContext(), req);
+    }
+    private Map<String, Object> resendVerification(String flowId, String context, HttpServletRequest req) {
+        limit(req, "resend", flowId, 3);
+        return Map.of("accepted", auth.resend(flowId, context));
     }
     @PostMapping("/auth/login") Me login(@RequestBody LoginBody body, HttpServletRequest req, HttpServletResponse res) {
         limit(req, "login", body.account(), 10); LoginResult r = auth.login(body);

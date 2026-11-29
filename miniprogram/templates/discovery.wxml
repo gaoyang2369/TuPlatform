@@ -1,0 +1,38 @@
+<view class="screen catalog">
+  <view class="row"><view class="title">{{teacher ? '发现老师' : '浏览需求'}} · 深圳坪山</view><text class="meta">已显示 {{items.length}}</text></view>
+  <button wx:if="{{!account && !teacher}}" class="link" bindtap="login">去登录</button>
+  <scroll-view scroll-x class="categories"><view class="rail"><button class="choice {{!filters.category ? 'selected' : ''}}" bindtap="category">全部</button>
+    <button wx:for="{{categories}}" wx:key="code" class="choice {{filters.category === item.code ? 'selected' : ''}}" bindtap="category" data-code="{{item.code}}">{{item.label}}</button></view></scroll-view>
+  <view class="filters">
+    <button bindtap="open" data-panel="area">{{teacher ? '坪山街道' : '区域'}} {{count.area || ''}}⌄</button>
+    <button bindtap="open" data-panel="mode">授课方式 {{count.mode || ''}}⌄</button>
+    <button bindtap="open" data-panel="price">{{teacher ? '时薪区间' : '预算区间'}} {{count.price || ''}}⌄</button>
+    <button bindtap="open" data-panel="study" disabled="{{!teacher && filters.category && filters.category !== 'EXTRACURRICULAR_STUDY'}}">年级科目 {{count.study || ''}}⌄</button>
+    <button wx:if="{{teacher}}" bindtap="open" data-panel="more">更多筛选 {{count.more || ''}}⌄</button>
+    <button wx:if="{{count.total}}" class="link" bindtap="reset">重置</button>
+  </view>
+  <view wx:if="{{optionsError}}" class="error">{{optionsError}}<button class="link" bindtap="loadOptions">重试筛选项</button></view>
+  <view class="grid">
+    <view wx:for="{{items}}" wx:key="id" class="listing" hover-class="pressed" bindtap="detail" data-id="{{item.id}}" aria-role="button">
+      <view class="row top">
+        <block wx:if="{{teacher}}"><image wx:if="{{item.avatar}}" class="avatar" src="{{item.avatar}}" mode="aspectFill"/><view wx:else class="avatar">{{item.initial}}</view></block>
+        <view class="grow"><view wx:if="{{!teacher}}" class="eyebrow">{{item.category}}</view><view class="name">{{item.title}}</view><text wx:if="{{teacher}}" class="verified">{{item.badge}}</text></view>
+        <view class="price"><view>{{item.rate}}</view><text class="meta">元/小时</text></view>
+      </view>
+      <view wx:if="{{teacher}}" class="line clamp"><text wx:if="{{item.trial}}" class="trial">{{item.trial}}　</text>{{item.direction}}</view>
+      <block wx:else><view class="line">{{item.audience}}</view><view class="clamp description">{{item.goal}}</view></block>
+      <view class="meta truncate">{{item.metadata}}</view><view class="description">{{item.time}}</view>
+      <view class="row foot"><text class="meta">{{item.publisher}}</text><text class="action">查看{{teacher ? '老师' : '需求'}} →</text></view>
+    </view>
+  </view>
+  <view wx:if="{{loading}}" class="bones" aria-label="正在读取列表"><view class="bone short"></view><view class="bone"></view><view class="bone medium"></view></view>
+  <view wx:elif="{{error}}" class="error">{{error}}<button class="link" bindtap="retry">重新读取</button></view>
+  <view wx:elif="{{!items.length}}" class="empty">{{count.total ? '没有符合这些条件的结果' : teacher ? '暂无公开的老师资料' : '暂无公开需求'}}<button wx:if="{{count.total}}" class="link" bindtap="reset">清除筛选</button></view>
+</view>
+<role-tabbar role="{{role}}" active="{{active}}"/>
+<view wx:if="{{panel}}" class="mask" bindtap="close"><view class="sheet filter-sheet" catchtap="noop">
+  <view class="row"><view class="subtitle">{{panel === 'area' ? (teacher ? '坪山街道' : '区域') : panel === 'mode' ? '授课方式' : panel === 'price' ? (teacher ? '时薪区间' : '预算区间') : panel === 'study' ? '年级科目' : '更多筛选'}}</view><button class="link" bindtap="close">完成</button></view>
+  <view wx:if="{{panel === 'study'}}"><label>年级<input value="{{filters.grade}}" bindblur="study" data-key="grade" placeholder="不限年级" maxlength="{{teacher ? 40 : 20}}"/></label><label>科目<input value="{{filters.subject}}" bindblur="study" data-key="subject" placeholder="不限科目" maxlength="40"/></label></view>
+  <view wx:elif="{{panel === 'more'}}"><label class="row">支持试课<switch checked="{{filters.trialOnly}}" bindchange="flag" data-key="trialOnly" color="#2563EB"/></label><label class="row">仅看已核验<switch checked="{{filters.verifiedOnly}}" bindchange="flag" data-key="verifiedOnly" color="#2563EB"/></label></view>
+  <view wx:else class="choices"><button wx:for="{{options}}" wx:key="code" class="choice {{item.checked ? 'selected' : ''}}" bindtap="toggle" data-code="{{item.code}}">{{item.label}}</button></view>
+</view></view>

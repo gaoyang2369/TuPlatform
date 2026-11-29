@@ -1,0 +1,2 @@
+<view wx:if="{{loading}}" class="bones" aria-label="正在读取详情"><view class="bone short"></view><view class="bone"></view><view class="bone medium"></view></view>
+<view wx:elif="{{error}}" class="error">{{error}}<button class="link" bindtap="load">重新读取</button></view>

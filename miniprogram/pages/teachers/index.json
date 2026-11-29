@@ -1,0 +1,5 @@
+{
+  "navigationBarTitleText": "发现老师",
+  "enablePullDownRefresh": true,
+  "onReachBottomDistance": 80
+}

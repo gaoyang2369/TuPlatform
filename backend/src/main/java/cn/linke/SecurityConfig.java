@@ -11,6 +11,14 @@ import org.springframework.security.web.csrf.CsrfTokenRequestAttributeHandler;
 
 @Configuration
 class SecurityConfig {
+    private static final java.util.Set<String> NATIVE_REGISTRATION_POSTS = java.util.Set.of(
+        "/api/v1/auth/register",
+        "/api/v1/auth/resend-verification", "/api/v1/auth/forgot-password");
+
+    static boolean nativeRegistrationRequest(jakarta.servlet.http.HttpServletRequest req) {
+        return req.getMethod().equals("POST") && "miniprogram".equals(req.getHeader("X-Client-Type"))
+            && (req.getCookies() == null || req.getCookies().length == 0);
+    }
     static String origin(String value, boolean production) {
         java.net.URI uri = java.net.URI.create(value);
         if (uri.getHost() == null || uri.getUserInfo() != null || uri.getQuery() != null ||
@@ -52,6 +60,7 @@ class SecurityConfig {
                 .ignoringRequestMatchers(req -> {
                     if (AuthController.cookie(req, "LK_SESSION") != null) return false;
                     String path = req.getRequestURI().substring(req.getContextPath().length());
+                    if (NATIVE_REGISTRATION_POSTS.contains(path)) return nativeRegistrationRequest(req);
                     if (path.equals("/api/v1/auth/miniprogram/login"))
                         return req.getMethod().equals("POST") && "miniprogram".equals(req.getHeader("X-Client-Type"));
                     if (path.startsWith("/api/v1/auth/") && !path.equals("/api/v1/auth/miniprogram/logout")) return false;

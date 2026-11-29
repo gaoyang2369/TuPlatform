@@ -1,13 +1,27 @@
 {
   "pages": [
     "pages/index/index",
-    "pages/login/index"
+    "pages/login/index",
+    "pages/register/index",
+    "pages/identity/index",
+    "pages/policy/index",
+    "pages/teachers/index",
+    "pages/requests/index",
+    "pages/teacher-detail/index",
+    "pages/request-detail/index",
+    "pages/my-requests/index",
+    "pages/matches/index",
+    "pages/profile/index"
   ],
   "window": {
     "navigationBarTitleText": "邻课",
     "navigationBarBackgroundColor": "#FFFFFF",
     "navigationBarTextStyle": "black",
-    "backgroundColor": "#F8FAFC"
+    "backgroundColor": "#F8FAFC",
+    "backgroundTextStyle": "dark"
+  },
+  "usingComponents": {
+    "role-tabbar": "/components/role-tabbar/index"
   },
   "sitemapLocation": "sitemap.json"
 }

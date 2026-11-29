@@ -1,0 +1,5 @@
+{
+  "navigationBarTitleText": "浏览需求",
+  "enablePullDownRefresh": true,
+  "onReachBottomDistance": 80
+}

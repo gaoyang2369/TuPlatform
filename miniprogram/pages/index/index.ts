@@ -1,27 +1,15 @@
-import { api } from "../../utils/api"
-import type { Me } from "../../utils/domain"
-import { storage } from "../../utils/storage"
+import { afterLogin } from "../../utils/auth-flow"
+import { refreshAccount, message } from "../../utils/session-flow"
 
 Page({
-  data: { loading: true, error: "", name: "", role: "" },
-  onShow() { this.refresh() },
-  login() { wx.navigateTo({ url: "/pages/login/index" }) },
+  data: { loading: true, error: "" },
+  onShow() { return this.refresh() },
   async refresh() {
-    this.setData({ loading: true, error: "", name: "", role: "" })
+    this.setData({ loading: true, error: "" })
     try {
-      if (!storage.read()) return
-      const me = await api.request<Me>("/me")
-      this.setData({ name: me.account, role: me.businessIdentity === "TUTOR" ? "老师" : me.businessIdentity === "REQUESTER" ? "需求方" : "尚未选择身份" })
-    } catch (err) { this.setData({ error: (err as Error).message }) }
+      const account = await refreshAccount()
+      if (account) wx.reLaunch({ url: afterLogin(account.businessIdentity) })
+    } catch (err) { this.setData({ error: message(err) }) }
     finally { this.setData({ loading: false }) }
-  },
-  async logout() {
-    if (this.data.loading) return
-    this.setData({ loading: true })
-    try {
-      await api.request("/auth/miniprogram/logout", "POST")
-      storage.clear()
-      await this.refresh()
-    } catch (err) { this.setData({ loading: false, error: (err as Error).message }) }
   }
 })

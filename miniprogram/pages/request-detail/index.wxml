@@ -1,0 +1,11 @@
+<view class="detail"><include src="../../templates/detail-start.wxml"/>
+  <view wx:if="{{request}}" class="listing">
+    <view class="eyebrow">{{request.category}}</view>
+    <view class="row top"><view class="name grow">{{request.title}}</view><view class="price">{{request.rate}}<view class="meta">元/小时</view></view></view>
+    <view class="meta">发布者 · {{request.publisher}}</view><view wx:if="{{request.credit}}" class="verified">{{request.credit}}　{{request.tags}}</view>
+    <view class="facts"><view wx:for="{{request.facts}}" wx:key="label"><view class="eyebrow">{{item.label}}</view>{{item.value}}</view></view>
+    <view class="section"><view class="subtitle">目标与现状</view><view class="prose">{{request.goal}}</view></view>
+    <view wx:if="{{request.note}}" class="section"><view class="subtitle">时间备注</view><view class="prose">{{request.note}}</view></view>
+    <view wx:if="{{request.expectations}}" class="section"><view class="subtitle">对老师的期待</view><view class="prose">{{request.expectations}}</view></view>
+  </view>
+</view><include src="../../templates/detail-actions.wxml"/>

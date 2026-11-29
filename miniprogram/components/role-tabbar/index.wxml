@@ -1,0 +1,3 @@
+<view wx:if="{{items.length}}" class="tabs">
+  <button wx:for="{{items}}" wx:key="url" class="{{active === item.url ? 'active' : ''}}" bindtap="go" data-url="{{item.url}}">{{item.label}}</button>
+</view>

@@ -1,0 +1,8 @@
+<view class="screen"><view class="card">
+  <view class="eyebrow">{{name}}</view><view class="title">{{title}}</view>
+  <view wx:if="{{receipt}}" class="success">已进入本次撮合进度</view>
+  <view class="description">{{hint}}</view>
+  <button class="link" bindtap="copyLink">{{copied ? '链接已复制，可在浏览器打开' : '复制网页版入口'}}</button>
+  <view wx:if="{{error}}" class="error">{{error}}</view>
+  <button class="secondary" disabled="{{busy}}" loading="{{busy}}" bindtap="logout">退出登录</button>
+</view></view><role-tabbar role="{{role}}" active="{{active}}"/>

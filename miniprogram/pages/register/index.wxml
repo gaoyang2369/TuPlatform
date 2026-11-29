@@ -1,0 +1,23 @@
+<view class="card">
+  <view class="title">{{forgot ? '找回密码' : done ? '验证注册邮箱' : '注册邻课'}}</view>
+  <block wx:if="{{!done}}">
+    <label wx:if="{{!forgot}}">账号<input placeholder="字母开头，4–16 位" maxlength="16" bindinput="input" data-key="account" /></label>
+    <label>邮箱<input placeholder="可接收邮件的邮箱" maxlength="254" bindinput="input" data-key="email" /></label>
+    <block wx:if="{{!forgot}}">
+      <label>密码<input placeholder="8–64 个字符" password maxlength="-1" bindinput="input" data-key="password" /></label>
+      <label>确认密码<input password maxlength="-1" bindinput="input" data-key="confirm" /></label>
+      <checkbox-group bindchange="check">
+        <label><checkbox value="adult" color="#2563EB"/>我已年满 18 岁</label>
+        <label><checkbox value="policies" color="#2563EB"/>我已阅读并同意以下协议与政策</label>
+      </checkbox-group>
+      <view class="row"><navigator class="link" url="/pages/policy/index">《用户服务协议》</navigator><navigator class="link" url="/pages/policy/index?privacy=1">《隐私保护政策》</navigator></view>
+    </block>
+    <button bindtap="submit" disabled="{{busy}}" loading="{{busy}}">{{forgot ? '发送重置邮件' : '注册并验证邮箱'}}</button>
+  </block>
+  <block wx:else>
+    <view class="description">{{notice}}</view>
+    <button wx:if="{{!forgot}}" bindtap="resend" loading="{{busy}}" disabled="{{busy}}">重新发送验证邮件</button>
+    <button class="secondary" bindtap="login">返回登录</button>
+  </block>
+  <view wx:if="{{error}}" class="error">{{error}}</view>
+</view>

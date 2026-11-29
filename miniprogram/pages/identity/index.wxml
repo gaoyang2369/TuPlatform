@@ -1,0 +1,12 @@
+<view class="card">
+  <view class="title">选择你的身份</view><view class="description">确认后暂时无法更换身份。</view>
+  <radio-group bindchange="choose">
+    <label><radio value="REQUESTER" color="#2563EB" disabled="{{busy}}"/>我是需求方</label>
+    <view class="meta">为本人或监护的未成年人找老师、发布需求。</view>
+    <label><radio value="TUTOR" color="#2563EB" disabled="{{busy}}"/>我是老师</label>
+    <view class="meta">维护真实教学资料，自主公开后可投递需求。</view>
+  </radio-group>
+  <checkbox-group bindchange="confirm"><label><checkbox value="yes" checked="{{confirmed}}" disabled="{{busy}}" color="#2563EB"/>我已理解上述职责</label></checkbox-group>
+  <view wx:if="{{error}}" class="error">{{error}}</view>
+  <button disabled="{{!role || !confirmed || busy}}" loading="{{busy}}" bindtap="submit">确认身份并继续</button>
+</view>

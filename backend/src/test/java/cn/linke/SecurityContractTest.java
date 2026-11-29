@@ -68,6 +68,33 @@ class SecurityContractTest {
         verifyNoInteractions(auth);
     }
 
+    @Test void nativeRegistrationAndRecoveryRequireExactAnonymousPost() throws Exception {
+        var flow = UUID.randomUUID();
+        when(auth.register(any())).thenReturn(new Registration(flow, "proof", true));
+        when(auth.resend(flow.toString(), "proof")).thenReturn(true);
+        for (String path : java.util.List.of("register","resend-verification","forgot-password")) {
+            String url = "/api/v1/auth/" + path;
+            mvc.perform(post(url).header("X-Client-Type","miniprogram")
+                .cookie(new jakarta.servlet.http.Cookie("LK_SESSION","")).contentType("application/json").content("{}"))
+                .andExpect(status().isForbidden()).andExpect(jsonPath("$.code").value("CSRF_INVALID"));
+            mvc.perform(post(url)).andExpect(status().isForbidden());
+            mvc.perform(post(url).header("X-Client-Type","miniprogram").cookie(new jakarta.servlet.http.Cookie("LK_REGISTRATION","proof")))
+                .andExpect(status().isForbidden()).andExpect(jsonPath("$.code").value("CSRF_INVALID"));
+            mvc.perform(put(url).header("X-Client-Type","miniprogram")).andExpect(status().isForbidden());
+        }
+        mvc.perform(post("/api/v1/auth/register").header("X-Client-Type","miniprogram")
+            .contentType("application/json").content("{}")).andExpect(status().isCreated())
+            .andExpect(jsonPath("$.registrationContext").value("proof")).andExpect(cookie().doesNotExist("LK_REGISTRATION"));
+        mvc.perform(post("/api/v1/auth/resend-verification").header("X-Client-Type","miniprogram")
+            .contentType("application/json").content("{\"registrationFlowId\":\""+flow+"\",\"registrationContext\":\"proof\"}"))
+            .andExpect(status().isOk()).andExpect(jsonPath("$.accepted").value(true));
+        mvc.perform(post("/api/v1/auth/forgot-password").header("X-Client-Type","miniprogram")
+            .contentType("application/json").content("{\"email\":\"demo@example.invalid\"}")).andExpect(status().isAccepted());
+        mvc.perform(post("/api/v1/auth/register").with(csrf()).contentType("application/json").content("{}"))
+            .andExpect(status().isCreated()).andExpect(jsonPath("$.registrationContext").doesNotExist())
+            .andExpect(cookie().httpOnly("LK_REGISTRATION", true));
+    }
+
     @Test void cookieWinsWhenBothCredentialsArePresent() throws Exception {
         String browser = "b".repeat(43);
         when(auth.current(browser, false)).thenThrow(new ApiError(401, "LOGIN_REQUIRED", "请重新登录"));
