@@ -64,3 +64,28 @@ test("无内容、网络失败和无效 JSON", async () => {
   await assert.rejects(fixture(() => { throw Error() }).api.request("/me"), { code: "NETWORK_ERROR" })
   await assert.rejects(fixture({ statusCode: 200, data: "<html>" }).api.request("/me"), { code: "INVALID_RESPONSE" })
 })
+
+test("简历与本人证件下载使用会话和账号头，仅接受本服务的文件路径", async () => {
+  const file = { tempFilePath: "wxfile://temporary", contentType: "application/pdf" }
+  const f = fixture({statusCode:200,data:file})
+  for (const path of ["/resumes/demo.pdf","/verifications/demo/proof"]) assert.deepEqual(await f.api.download(path),file)
+  for (const call of f.calls) {
+    assert.equal(call.method,"GET");assert.equal(call.download,true)
+    assert.equal(call.header.Authorization,"Bearer first");assert.equal(call.header["X-Account-Id"],"actor")
+    assert.equal(call.header["Idempotency-Key"],undefined)
+  }
+  for (const path of ["https://example.invalid/private","//example.invalid","/../secret","/admin/verifications/demo/proof"])
+    await assert.rejects(f.api.download(path),/文件地址无效/)
+  f.sessions.clear();await assert.rejects(f.api.download("/resumes/demo.pdf"),/先登录/)
+  assert.equal(f.calls.length,2)
+})
+test("下载清理失效会话，账号切换后迟到的文件不可交给查看器",async () => {
+  const f=fixture({statusCode:409,data:JSON.stringify({code:"SESSION_CHANGED",message:"账号已变化"})})
+  await assert.rejects(f.api.download("/resumes/demo.pdf"),{code:"SESSION_CHANGED"})
+  assert.equal(f.expired(),1)
+  const stale=fixture(store=>{
+    store.save({sessionToken:"new",account:{id:"new"}})
+    return {statusCode:200,data:{tempFilePath:"old"}}
+  })
+  await assert.rejects(stale.api.download("/verifications/old/proof"),/账号已变化/)
+})

@@ -1,0 +1,17 @@
+<view class="description">材料仅供平台人工核验。请遮盖身份证号、住址等无关信息。</view>
+<view wx:if="{{busy && !loaded}}" class="skeleton">正在读取认证记录…</view>
+<view wx:if="{{loaded}}" class="grid">
+  <view wx:for="{{cards}}" wx:key="kind" class="listing">
+    <view class="row"><text class="subtitle">{{item.title}}</text><text class="pill">{{item.status}}</text></view>
+    <view wx:if="{{item.reason}}" class="error">驳回原因：{{item.reason}}</view>
+    <block wx:if="{{item.editable}}">
+      <view class="row"><button class="link" bindtap="choose" data-kind="{{item.kind}}" disabled="{{busy}}">{{files[item.kind] ? '重新选择材料' : '选择材料'}}</button><text class="meta">图片或 PDF · 最大 5 MB</text></view>
+      <view wx:if="{{files[item.kind]}}" class="description">{{files[item.kind].name}}</view>
+      <view wx:if="{{item.kind === 'student_id'}}" class="policy-line"><checkbox-group bindchange="agree"><label><checkbox value="yes" checked="{{agreed}}" disabled="{{busy}}" color="#2563EB"/>我已阅读并同意</label></checkbox-group><navigator url="/pages/policy/index">《用户服务协议》</navigator><text>与</text><navigator url="/pages/policy/index?privacy=1">《隐私保护政策》</navigator></view>
+      <button class="primary" bindtap="submit" data-kind="{{item.kind}}" disabled="{{busy || !files[item.kind] || (item.kind === 'student_id' && !agreed)}}">提交{{item.title}}认证</button>
+    </block>
+    <button wx:if="{{item.available}}" class="link" data-kind="{{item.kind}}" bindtap="preview" disabled="{{busy}}">查看本人已提交材料</button>
+  </view>
+</view>
+<view wx:if="{{error}}" class="error">{{error}}<button class="link" disabled="{{busy}}" bindtap="load">重试读取认证记录</button></view>
+<view wx:if="{{notice}}" class="success">{{notice}}</view>

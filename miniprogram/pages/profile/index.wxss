@@ -1,0 +1,31 @@
+.profile-screen { max-width: 840px; box-sizing: border-box; margin: auto; padding-left: 14px; padding-right: 14px; }
+.profile-nav { position: sticky; top: 0; z-index: 3; padding-top: 8px; background: var(--canvas); margin-bottom: 14px; }
+.profile-head, .profile-tabs, .identity-row, .actions, .save-row { display: flex; align-items: center; }
+.profile-head { height: 48px; gap: 6px; white-space: nowrap; }
+.head-title { font-weight: 700; font-size: 20px; }
+.visibility { background: #eef2f7; color: var(--secondary); border-radius: 12px; padding: 3px 6px; font-size: 12px; }
+.visibility.public { color: #1d4ed8; background: #dbeafe; }
+.profile-head .link { margin: 0; padding: 10px 3px; font-size: 14px; }
+.profile-head .first-action { margin-left: auto; }
+.profile-head .more { font-size: 20px; min-width: 32px; text-align: center; }
+.profile-tabs { background: white; border-radius: 12px; border: 1px solid var(--border); padding: 3px; }
+.profile-tabs button { flex: 1; margin: 0; padding: 9px 0; font-size: 14px; line-height: 1.5; background: transparent; color: var(--secondary); }
+.profile-tabs button::after, .avatar-edit::after { border: 0; }
+.profile-tabs .on { color: var(--primary); background: #eff6ff; font-weight: bold; }
+.profile-screen .listing, .preview-sheet .listing { margin-bottom: 14px; padding: 16px; }
+.profile-screen label { margin: 0; font-size: 15px; }
+.identity-row { gap: 16px; }
+.avatar-edit { flex: none; width: auto; margin: 0; padding: 4px; color: var(--primary); font-size: 12px; line-height: 1.6; background: transparent; }
+.avatar-edit .avatar { margin: auto; }
+.field-grid, .case-fields { display: grid; gap: 12px; }
+.case-fields { padding: 12px; background: var(--canvas); border-radius: 12px; }
+.price-grid { grid-template-columns: repeat(2,minmax(0,1fr)); }
+.actions, .save-row { gap: 12px; flex-wrap: wrap; }
+.actions .link { margin: 0; }
+.save-row { justify-content: space-between; }
+.saved { font-size: 13px; color: var(--muted); }
+.saved::before { content: ""; display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 6px; background: var(--primary); }
+.unsaved::before { background: var(--accent); }
+.file-name { overflow-wrap: anywhere; }
+.preview-sheet { height: 80vh; }
+@media (min-width: 600px) { .field-grid { grid-template-columns: repeat(2,minmax(0,1fr)); } }

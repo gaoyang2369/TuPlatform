@@ -1,6 +1,8 @@
 import { api, ApiFailure } from "./api"
 import { pages, withRedirect } from "./auth-flow"
-import { API_BASE_URL } from "./config"
+import { profileForm, previewTeacher } from "./profile-form"
+import { openFile } from "./profile-files"
+import { matchAvatar } from "./page-actions"
 import type { PublicRequest, PublicTeacher, Profile } from "./domain"
 import { teacherView, requestView } from "./listing-display"
 import { IntentAttempt, intentBody, publicProfileVersion, shareCard, type Contacts, type Intent } from "./match-composer"
@@ -16,7 +18,7 @@ type ReviewRow = Review & { scores: {label:string; value:number}[] }
 
 export function detailPage(teacher: boolean) {
   Page({
-    data: { teacher, id: "", shared: false, target: "", role: "", logged: false, loading: true, error: "",
+    data: { teacher, id: "", shared: false, ownerPreview: false, target: "", role: "", logged: false, loading: true, error: "",
       tutor: null as ReturnType<typeof teacherView> | null, request: null as ReturnType<typeof requestView> | null,
       reviews: [] as ReviewRow[], reviewCursor: null as string | null, reviewError: "", reviewBusy: false,
       opened: false, busy: false, ready: false, unknown: false, introduction: "", formError: "", needsProfile: false,
@@ -26,10 +28,13 @@ export function detailPage(teacher: boolean) {
     onLoad(query) {
       const id = query.id || "", shared = teacher && query.shared === "1"
       const target = (teacher ? pages.teacher : pages.request) + "?id=" + encodeURIComponent(id) + (shared ? "&shared=1" : "")
-      this.setData({id, shared, target})
+      const ownerPreview = teacher && !shared && query.preview === "1"
+      this.setData({ id, shared, target, ownerPreview })
+      if (ownerPreview) wx.hideShareMenu?.({})
     },
     onShow() {
       this.visible = true
+      if (this.data.ownerPreview) return this.load()
       const account = teacher && !this.data.shared ? requireAccount(this.data.target,true) : storage.read()?.account
       if (teacher && !this.data.shared && !account) return
       this.setData({role: account?.businessIdentity || "", logged: !!account})
@@ -47,6 +52,7 @@ export function detailPage(teacher: boolean) {
       this.visible = false
       this.generation++
       this.setData({contacts:null, ready:false, opened: this.sending || !!this.attempt?.unknown, reviewBusy:false})
+      if (this.data.ownerPreview) this.setData({ tutor: null })
     },
     onUnload() { this.visible = false; this.actorToken = ""; this.generation++ },
     showMatch() {
@@ -58,7 +64,21 @@ export function detailPage(teacher: boolean) {
       try {
         if (!/^[\w-]{1,64}$/.test(this.data.id)) throw new Error("分享链接缺少有效编号，请重新打开")
         const id = encodeURIComponent(this.data.id)
-        if (teacher) {
+        if (this.data.ownerPreview) {
+          const session = storage.read()
+          if (!session || session.account.businessIdentity !== "TUTOR" || session.account.id !== this.data.id)
+            throw new Error("仅可预览本人的教学资料")
+          const stack = getCurrentPages()
+          const previous = stack[stack.length - 2]
+          let tutor: ReturnType<typeof teacherView> | null = previous?.route === pages.profile.slice(1) ? previous.draftPreview(this.data.id) : null
+          if (!tutor) {
+            const p = await api.request<Profile>("/me/profile")
+            if (!p.teacher) throw new Error("请先选择老师身份")
+            tutor = teacherView(previewTeacher(this.data.id, p, profileForm(p)))
+            tutor.avatar = p.avatar_url ? await matchAvatar(p.avatar_url) : ""
+          }
+          if (gen === this.generation && session.sessionToken === storage.read()?.sessionToken) this.setData({ tutor })
+        } else if (teacher) {
           const t = await api.request<PublicTeacher>((this.data.shared ? "/public/teachers/" : "/teachers/") + id)
           if (gen !== this.generation) return
           this.profileVersion = t.profileVersion
@@ -89,26 +109,20 @@ export function detailPage(teacher: boolean) {
       finally { if (gen === this.generation) this.setData({reviewBusy:false}) }
     },
     onShareAppMessage() {
+      if (this.data.ownerPreview) return { title: "邻课坪山", path: "/pages/index/index", imageUrl: "/assets/share.png" }
       return shareCard(teacher,this.data.id,this.data.tutor?.title || this.data.request?.title || "邻课",this.data.tutor?.direction)
     },
-    async preview() {
-      const path = this.data.tutor?.resume, session = storage.read()
-      if (!path || !session || !/^\/api\/v1\/resumes\/[\w-]+\.pdf$/.test(path)) return
+    async previewPdf() {
+      const path = this.data.tutor?.resume
+      if (!path || !/^\/api\/v1\/resumes\/[\w-]+\.pdf$/.test(path)) return
+      const gen = this.generation
       this.setData({fileError:""})
       try {
-        const file = await new Promise<WechatMiniprogram.DownloadFileSuccessCallbackResult>((resolve,reject) =>
-          wx.downloadFile({ url: API_BASE_URL + path.slice("/api/v1".length), success:resolve, fail:reject,
-            header:{ Authorization:"Bearer " + session.sessionToken,"X-Account-Id":session.account.id } }))
-        if (storage.read()?.sessionToken !== session.sessionToken) return
-        if (file.statusCode === 401) await api.request("/me")
-        if (file.statusCode !== 200) throw new Error()
-        await new Promise<void>((resolve,reject) => wx.openDocument({
-          filePath:file.tempFilePath, fileType:"pdf", success:() => resolve(), fail:reject
-        }))
-      } catch { this.setData({fileError:"无法预览简历，请重新打开资料后再试"}) }
+        await openFile(path.slice("/api/v1".length), true, () => gen === this.generation && this.visible)
+      } catch (err) { if (gen === this.generation) this.setData({fileError:message(err)}) }
     },
     async open() {
-      if (this.data.busy) return
+      if (this.data.busy || this.data.ownerPreview) return
       const session = storage.read()
       if (!session || !session.account.businessIdentity) {
         wx.navigateTo({ url:withRedirect(session ? pages.identity : pages.login,this.data.target) })
@@ -136,7 +150,7 @@ export function detailPage(teacher: boolean) {
       this.setData({opened:false, contacts:null, ready:false, formError:""})
     },
     profile(e: WechatMiniprogram.TouchEvent) {
-      wx.navigateTo({url:pages.profile + (e.currentTarget.dataset.contacts ? "?section=contacts" : "")})
+      wx.navigateTo({url:pages.profile + (e.currentTarget.dataset.contacts ? "?tab=contacts" : "")})
     },
     async reread() {
       if (this.data.busy || this.data.unknown) return

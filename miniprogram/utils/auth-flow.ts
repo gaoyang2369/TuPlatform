@@ -14,7 +14,7 @@ export function safeRedirect(value = "") {
   if (/^\/pages\/matches\/index\?(matchId|requestId)=[\w-]{1,64}$/.test(value)) return value
   if (/^\/pages\/(match-detail|request-editor)\/index\?id=[\w-]{1,64}$/.test(value)) return value
   if (/^\/pages\/match-reviews\/index\?id=[\w-]{1,64}&roundId=[\w-]{1,64}$/.test(value)) return value
-  if (value === pages.editor + "?create=1" || value === pages.profile + "?tab=contacts") return value
+  if ([pages.editor + "?create=1", pages.profile + "?tab=contacts", pages.profile + "?section=verifications"].includes(value)) return value
   return ""
 }
 

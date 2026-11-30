@@ -1,4 +1,4 @@
-<view wx:if="{{tutor || request}}" class="dock">
+<view wx:if="{{!ownerPreview && (tutor || request)}}" class="dock">
   <button class="secondary" open-type="share">{{teacher ? '分享名片' : '转发需求'}}</button>
   <button wx:if="{{!role || (teacher ? role === 'REQUESTER' : role === 'TUTOR')}}" bindtap="open">{{!logged ? (teacher ? '登录后邀请这位老师' : '登录后以老师身份投递') : !role ? '选择身份' : teacher ? '邀请这位老师' : '发出意向'}}</button>
 </view>

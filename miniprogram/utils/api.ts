@@ -10,12 +10,26 @@ interface Options {
   header: Record<string, string>
   data?: Body
   file?: { filePath: string; name: string; formData?: Record<string, string> }
+  download?: boolean
 }
 type Transport = (options: Options) => Promise<{statusCode: number; data: unknown}>
+export interface DownloadedFile { tempFilePath: string; contentType: string }
 
-const wxTransport: Transport = ({ url, method, header, data, file }) =>
+const wxTransport: Transport = ({ url, method, header, data, file, download }) =>
   new Promise((resolve, reject) => {
-    if (file) wx.uploadFile({ url, header, ...file, success: resolve, fail: reject })
+    if (download) {
+      let contentType = ""
+      const task = wx.downloadFile({ url, header, fail: reject, success: ({ statusCode, tempFilePath }) => {
+        if (statusCode === 200) return resolve({ statusCode, data: { tempFilePath, contentType } })
+        let body = ""
+        try { body = String(wx.getFileSystemManager().readFileSync(tempFilePath, "utf8")) } catch { /* No error body */ }
+        resolve({ statusCode, data: body })
+      } })
+      task.onHeadersReceived(({ header: headers }) => {
+        const key = Object.keys(headers).find(k => k.toLowerCase() === "content-type")
+        if (key) contentType = String(headers[key]).split(";")[0].toLowerCase()
+      })
+    } else if (file) wx.uploadFile({ url, header, ...file, success: resolve, fail: reject })
     else wx.request({ url, method, header, data, success: resolve, fail: reject })
   })
 
@@ -36,7 +50,16 @@ export class ApiClient {
     return this.send<T>(path, "POST", undefined, key, file)
   }
 
-  private async send<T>(path: string, method: Method, data?: Body, key?: string, file?: Options["file"]): Promise<T> {
+  async download(path: string) {
+    if (!/^\/(?:resumes\/[\w-]+\.pdf|verifications\/[\w-]+\/proof)$/.test(path)) throw new Error("文件地址无效")
+    const token = this.sessions.read()?.sessionToken
+    if (!token) throw new Error("请先登录后查看文件")
+    const file = await this.send<DownloadedFile>(path, "GET", undefined, undefined, undefined, true)
+    if (this.sessions.read()?.sessionToken !== token) throw new Error("当前账号已变化，请重新打开文件")
+    return file
+  }
+
+  private async send<T>(path: string, method: Method, data?: Body, key?: string, file?: Options["file"], download = false): Promise<T> {
     const session = this.sessions.read()
     const header: Record<string, string> = { "X-Client-Type": "miniprogram" }
     if (session) {
@@ -46,7 +69,7 @@ export class ApiClient {
     if (key && method !== "GET") header["Idempotency-Key"] = key
     if (data !== undefined) header["Content-Type"] = "application/json"
     let response
-    try { response = await this.transport({ url: this.baseUrl + path, method, header, data, file }) }
+    try { response = await this.transport({ url: this.baseUrl + path, method, header, data, file, download }) }
     catch { throw new ApiFailure(0, "NETWORK_ERROR", "连接失败，请检查网络后重试") }
     const status = response.statusCode
     if (status === 204) return undefined as T
@@ -75,14 +98,16 @@ export const api = new ApiClient(wxTransport, storage, () => {
   let target = current ? "/" + current.route : ""
   const query = current?.options || {}
   const id = current?.route === "pages/request-editor/index" ? current.data?.id || query.id : query.id
-  if (id) {
+  if (query.preview === "1" && current?.route === "pages/teacher-detail/index") target = "/pages/profile/index"
+  else if (id) {
     target += "?id=" + encodeURIComponent(id)
     if (query.shared === "1") target += "&shared=1"
     else if (query.roundId) target += "&roundId=" + encodeURIComponent(query.roundId)
   } else if (query.matchId) target += "?matchId=" + encodeURIComponent(query.matchId)
   else if (query.requestId) target += "?requestId=" + encodeURIComponent(query.requestId)
   else if (query.create === "1") target += "?create=1"
-  else if (query.tab === "contacts") target += "?tab=contacts"
+  else if (query.tab === "contacts" || query.section === "contacts") target += "?tab=contacts"
+  else if (query.section === "verifications") target += "?section=verifications"
   const redirect = safeRedirect(target)
   wx.reLaunch({ url: "/pages/login/index?expired=1" + (redirect ? "&redirect=" + encodeURIComponent(redirect) : "") })
 })

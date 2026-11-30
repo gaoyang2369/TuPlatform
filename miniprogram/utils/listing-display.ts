@@ -20,7 +20,7 @@ export function teacherView(t: PublicTeacher) {
   return {
     id: t.id, title: t.displayName, initial: t.displayName.slice(0,1),
     avatar: t.avatar_url ? API_BASE_URL + "/public/teachers/" + encodeURIComponent(t.id) + "/avatar" : "",
-    badge: t.is_school_verified ? "本校学籍已核验" : "邮箱已验证", rate: rate(t.priceMin, t.priceMax), trial,
+    badge: t.is_school_verified ? "本校学籍已核验" : "邮箱已验证", skillVerified: !!t.is_skill_verified, rate: rate(t.priceMin, t.priceMax), trial,
     direction: main.direction, detailDirection: intro.direction, time,
     metadata: joined([main.metadata, remainingCategories(cats, [...subjects,main.direction]).join("/"), streets, modes]),
     facts: [["服务类别",cats.join("/")],["授课方式",modes],["年级范围",grades.join("/")],["教授科目",subjects.join("/")],

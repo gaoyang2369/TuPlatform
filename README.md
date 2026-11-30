@@ -33,7 +33,7 @@
 
 ```text
 frontend/    前端应用，当前入口为 src/AccountApp.vue
-miniprogram/ 原生微信小程序（TypeScript），提供账号认证、身份引导、双角色发现、需求发布、撮合进度、互评和原生分享
+miniprogram/ 原生微信小程序（TypeScript），含发现、需求发布、撮合、互评、双角色资料中心与名片分享
 backend/     API、权限校验、数据库迁移与后端测试
 scripts/     本地启动脚本
 tools/       本地验收辅助工具
@@ -46,7 +46,11 @@ docs/        业务规格、设计、验收和开发记录
 
 启动 API 后，在微信开发者工具中导入仓库的 `miniprogram/` 目录，使用测试号占位 `touristappid` 编译。在模拟器内用已验证的合成账号登录，首页会通过 `/me` 读取当前身份。默认 API 为 `http://127.0.0.1:8080/api/v1`，使用本地启动器时在 `utils/config.ts` 改为实际端口（通常是 8180）。本机模拟器允许联调 HTTP，真机需使用可访问的 HTTPS 合法域名。
 
-在 `miniprogram/` 运行 `npm.cmd ci`、`npm.cmd run typecheck` 和 `npm.cmd test`。注册验证与密码重置通过邮件链接完成。访客可浏览公开需求和分享的老师名片，需求方可邀请老师，已公开资料的老师可投递需求。需求方可分步保存和提交需求。双方可在撮合详情回应意向、管理本轮联系方式交换、确认合作与完结并参与双盲互评。个人资料编辑与老师公开设置可复制网页版入口继续，入口来源由 `utils/config.ts` 的 `WEB_BASE_URL` 配置。微信平台服务端接口默认关闭（`WECHAT_ENABLED=false`），原生转发无需配置应用密钥。
+在 `miniprogram/` 运行 `npm.cmd ci`、`npm.cmd run typecheck` 和 `npm.cmd test`。M0–M3 已覆盖注册登录、身份选择、双角色发现、需求发布、邀请与投递、联系方式交换、合作完结和双盲互评。账号验证及密码重置通过邮件链接完成。
+
+双方可在「我的资料」维护头像、展示名和私密联系方式。老师还可编辑报价及案例、上传 PDF 简历、提交学籍或技能认证、预览草稿并主动公开。公开后可转发微信名片，访客登录后回到原名片继续邀请。
+
+正式上架时，将 `project.config.json` 的 `touristappid` 换为正式 AppID，将 API 地址改为 HTTPS，并在微信后台配置 request、uploadFile 和 downloadFile 合法域名。账号密码登录和原生转发使用现有会话服务。服务端微信扩展默认 `WECHAT_ENABLED=false`，未来接入微信登录、订阅消息或内容安全服务时，需先实现对应适配器，再在后端配置 `WECHAT_APP_ID`、`WECHAT_APP_SECRET` 并启用开关。
 
 以下命令以 Windows PowerShell 为例。其他平台可在 `frontend` 中使用 `npm`，在 `backend` 中使用已安装的 Maven 执行对应命令。
 

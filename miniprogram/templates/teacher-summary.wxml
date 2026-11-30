@@ -1,0 +1,12 @@
+    <view class="row top"><image wx:if="{{tutor.avatar}}" class="avatar" src="{{tutor.avatar}}" mode="aspectFill"/><view wx:else class="avatar">{{tutor.initial}}</view>
+      <view class="grow"><view class="name">{{tutor.title}}</view><text class="verified">{{tutor.badge}}</text><text wx:if="{{tutor.skillVerified}}" class="verified"> · 技能已核验</text></view>
+      <view class="price">{{tutor.rate}}<view class="meta">元/小时</view></view></view>
+    <view class="description" wx:if="{{tutor.education}}">{{tutor.education}}</view>
+    <view class="subtitle" wx:if="{{tutor.detailDirection}}">{{tutor.detailDirection}}</view>
+    <view class="facts"><view wx:for="{{tutor.facts}}" wx:key="label"><view class="eyebrow">{{item.label}}</view>{{item.value}}</view></view>
+    <view wx:if="{{tutor.styles.length}}" class="section"><view class="subtitle">教学风格</view><text class="style-tag" wx:for="{{tutor.styles}}" wx:key="*this">{{item}}</text></view>
+    <view wx:if="{{tutor.experience || tutor.paragraphs.length}}" class="section"><view class="subtitle">教学介绍</view>
+      <view>{{tutor.experience}}</view><view wx:for="{{tutor.paragraphs}}" wx:key="label" class="prose">{{item.text}}</view></view>
+    <view wx:if="{{tutor.cases.length}}" class="section"><view class="subtitle">过往辅导案例</view>
+      <view wx:for="{{tutor.cases}}" wx:key="key" class="prose"><view class="eyebrow">{{item.student_grade}}</view><view>{{item.focus}}</view><view>{{item.outcome}}</view></view></view>
+    <button wx:if="{{tutor.resume}}" class="pdf row" bindtap="previewPdf"><text class="truncate">{{tutor.resumeName}}</text><text class="action">预览 PDF</text></button>

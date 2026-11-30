@@ -1,1 +1,109 @@
-<include src="../../templates/account.wxml"/>
+<template name="choices">
+  <view class="choices"><button wx:for="{{items}}" wx:key="value" class="choice {{item.selected ? 'selected' : ''}}"
+    data-key="{{field}}" data-value="{{item.value}}" bindtap="select" disabled="{{locked}}">{{item.label}}</button></view>
+</template>
+<view class="screen profile-screen">
+  <view class="profile-nav">
+    <view class="profile-head">
+      <text class="head-title">{{role === 'TUTOR' ? '我的资料' : '个人资料'}}</text>
+      <block wx:if="{{role === 'TUTOR'}}">
+        <text class="visibility {{profile.teacher.public ? 'public' : ''}}">{{profile ? (profile.teacher.public ? '已公开' : '未公开') : '读取中'}}</text>
+        <button class="link first-action" bindtap="preview" disabled="{{!profile || busy}}">预览</button>
+        <button wx:if="{{profile.teacher.public}}" class="link" open-type="share">分享名片</button>
+        <button wx:else class="link" disabled aria-label="公开资料后可分享名片">分享名片</button>
+      </block>
+      <button class="link more {{role === 'REQUESTER' ? 'first-action' : ''}}" aria-label="更多账号操作" bindtap="more" disabled="{{busy}}">···</button>
+    </view>
+    <view class="profile-tabs"><button wx:for="{{tabs}}" wx:key="key" bindtap="switchTab" data-tab="{{item.key}}"
+      class="{{tab === item.key ? 'on' : ''}}" disabled="{{busy}}">{{item.label}}</button></view>
+    <view wx:if="{{fieldError}}" class="error">{{fieldError}}</view>
+  </view>
+  <view wx:if="{{loading}}" class="bones"><view class="bone short"></view><view class="bone"></view><view class="bone medium"></view></view>
+  <block wx:elif="{{profile}}">
+    <block wx:if="{{tab === 'basic'}}">
+      <view class="listing">
+        <view class="identity-row">
+          <button class="avatar-edit" bindtap="avatarUpload" disabled="{{busy || uncertain}}" aria-label="选择并裁剪头像">
+            <image wx:if="{{avatar}}" class="avatar" src="{{avatar}}" mode="aspectFill"/><view wx:else class="avatar">{{initial}}</view><text>更换头像</text>
+          </button>
+          <label id="field-displayName" class="grow">展示名<input class="field" maxlength="-1" disabled="{{busy || uncertain}}" data-key="displayName"
+            value="{{form.displayName}}" bindinput="input" placeholder="最多 30 字"/></label>
+        </view>
+        <view wx:if="{{role === 'TUTOR'}}" class="field-grid"><label wx:for="{{basicFields}}" wx:key="key" id="field-{{item.key}}">{{item.label}}
+          <input class="field" data-key="{{item.key}}" value="{{form[item.key]}}" bindinput="input" maxlength="-1" disabled="{{busy || uncertain}}"/></label></view>
+      </view>
+      <block wx:if="{{role === 'TUTOR'}}">
+        <view class="listing">
+          <view class="subtitle">授课方向与个人介绍</view>
+          <view id="field-categoryCodes">服务类别</view><template is="choices" data="{{items:groups.categoryCodes,field:'categoryCodes',locked:busy || uncertain}}"/>
+          <view class="field-grid">
+            <label id="field-teachGrades">可授年级<input class="field" data-key="gradesText" value="{{form.gradesText}}" placeholder="多个年级用顿号分隔" bindinput="input" maxlength="-1" disabled="{{busy || uncertain}}"/></label>
+            <label id="field-teachSubjects">教授科目<input class="field" data-key="subjectsText" value="{{form.subjectsText}}" placeholder="多个科目用顿号分隔" bindinput="input" maxlength="-1" disabled="{{busy || uncertain}}"/></label>
+          </view>
+          <label id="field-introduction"><view class="row">个人介绍<text class="meta">{{introCount}} / 1000</text></view>
+            <textarea class="field" data-key="introduction" value="{{form.introduction}}" placeholder="介绍能教什么、适合谁。请勿填写联系方式或详细住址。" maxlength="-1" bindinput="input" disabled="{{busy || uncertain}}"/></label>
+        </view>
+        <view class="listing"><view class="subtitle">服务安排与报价</view>
+          <view id="field-trialPolicy">首次试课政策</view><template is="choices" data="{{items:groups.trialPolicy,field:'trialPolicy',locked:busy || uncertain}}"/>
+          <view id="field-serviceModes">服务方式</view><template is="choices" data="{{items:groups.serviceModes,field:'serviceModes',locked:busy || uncertain}}"/>
+          <view id="field-areaCodes">服务区域</view><template is="choices" data="{{items:groups.areaCodes,field:'areaCodes',locked:busy || uncertain}}"/>
+          <view>报价区间 <text class="meta">元/小时 · 两项留空表示面议</text></view>
+          <view class="field-grid price-grid"><label id="field-priceMin">下限<input class="field" type="digit" value="{{form.priceMin}}" data-key="priceMin" bindinput="input" disabled="{{busy || uncertain}}"/></label>
+            <label id="field-priceMax">上限<input class="field" type="digit" value="{{form.priceMax}}" data-key="priceMax" bindinput="input" disabled="{{busy || uncertain}}"/></label></view>
+          <label id="field-availabilityText">可服务时间<textarea class="field" value="{{form.availabilityText}}" data-key="availabilityText" maxlength="-1"
+            placeholder="最多 300 字，请勿填写联系方式或详细住址" bindinput="input" disabled="{{busy || uncertain}}"/></label>
+        </view>
+      </block>
+    </block>
+    <block wx:elif="{{tab === 'resume'}}">
+      <view class="listing" id="field-teachingStyleTags"><view class="row"><text class="subtitle">教学风格</text><text class="meta">最多 3 项</text></view>
+        <template is="choices" data="{{items:groups.teachingStyleTags,field:'teachingStyleTags',locked:busy || uncertain}}"/></view>
+      <view class="listing" id="field-casesJson"><view class="row"><text class="subtitle">过往辅导案例</text><text class="meta">{{form.casesJson.length}} / 3</text></view>
+        <view class="meta">请隐去学生身份及联系方式。</view>
+        <view wx:for="{{caseIndices}}" wx:key="*this" wx:if="{{form.casesJson[item]}}" class="case-fields">
+          <view class="row"><label class="grow">学生年级<input class="field" data-key="student_grade" data-index="{{item}}" value="{{form.casesJson[item].student_grade}}" maxlength="-1" bindinput="input" disabled="{{busy || uncertain}}"/></label>
+            <button wx:if="{{form.casesJson.length > 1}}" class="link" bindtap="editCases" data-index="{{item}}" disabled="{{busy || uncertain}}">移除案例</button></view>
+          <label>辅导内容<textarea class="field" data-key="focus" data-index="{{item}}" value="{{form.casesJson[item].focus}}" maxlength="-1" bindinput="input" disabled="{{busy || uncertain}}"/></label>
+          <label>阶段变化<textarea class="field" data-key="outcome" data-index="{{item}}" value="{{form.casesJson[item].outcome}}" maxlength="-1" bindinput="input" disabled="{{busy || uncertain}}"/></label>
+        </view>
+        <button wx:if="{{form.casesJson.length < 3}}" class="link" bindtap="editCases" disabled="{{busy || uncertain}}">添加一条案例</button>
+      </view>
+      <view class="listing"><view class="subtitle">PDF 简历</view><view class="meta">最大 5 MB，请移除文件名和正文中的私人联系方式。</view>
+        <view wx:if="{{profile.teacher.resumePdfUrl}}" class="file-name">{{profile.teacher.resumePdfName}}</view>
+        <view class="actions"><button class="link" bindtap="resume" data-action="upload" disabled="{{busy || uncertain || profileConflict}}">{{profile.teacher.resumePdfUrl ? '替换 PDF' : '选择 PDF'}}</button>
+          <block wx:if="{{profile.teacher.resumePdfUrl}}"><button class="link" bindtap="previewPdf" disabled="{{busy}}">预览</button>
+            <button class="link" bindtap="resume" data-action="remove" disabled="{{busy || uncertain || profileConflict}}">删除附件</button></block></view>
+      </view>
+    </block>
+    <verification-cards wx:elif="{{tab === 'verifications'}}" bind:verified="verified"/>
+    <view wx:elif="{{tab === 'contacts' && contactLoaded}}" class="listing">
+      <view class="subtitle">私密联系方式</view><view class="description">仅在双方同意后交换，邮箱始终保密</view>
+      <label>手机号 <text class="meta">+86</text><input class="field" type="number" maxlength="11" value="{{contact.phone}}" data-key="phone" bindinput="input" disabled="{{busy}}" placeholder="11 位中国大陆手机号"/></label>
+      <label>微信号<input class="field" maxlength="-1" value="{{contact.wechat}}" data-key="wechat" bindinput="input" disabled="{{busy}}" placeholder="1–64 位微信号，不含空格"/></label>
+      <view class="meta">清空保存即删除；修改已分享字段需双方重新确认</view>
+      <view class="save-row"><text class="saved {{contactDirty ? 'unsaved' : ''}}">{{contactDirty ? '有未保存的修改' : '所有修改已保存'}}</text>
+        <button class="compact-primary" bindtap="saveContacts" disabled="{{!contactDirty || busy || contactConflict}}">保存私密联系方式</button></view>
+    </view>
+    <view wx:if="{{tab === 'basic' || tab === 'resume'}}" class="listing">
+      <view class="save-row"><text class="saved {{dirty ? 'unsaved' : ''}}">{{dirty ? '有未保存的修改' : '所有修改已保存'}}</text>
+        <button class="compact-primary" bindtap="save" disabled="{{!dirty || busy || uncertain || profileConflict}}">保存资料</button></view>
+      <block wx:if="{{role === 'TUTOR' && !profile.teacher.public}}"><view class="meta">公开资料后可分享名片。</view>
+        <button wx:if="{{!dirty}}" class="secondary" bindtap="previewPublish" disabled="{{busy || uncertain || profileConflict}}">预览并公开</button></block>
+    </view>
+  </block>
+  <view wx:if="{{error && error !== fieldError}}" class="error">{{error}}<button wx:if="{{!profile || (tab === 'contacts' && !contactLoaded)}}" class="link" bindtap="load">重新读取</button></view>
+  <view wx:if="{{uncertain}}" class="notice">公开状态尚未确认。<button class="link" bindtap="retryVisibility" disabled="{{busy}}">重试同一次操作</button></view>
+  <view wx:if="{{tab === 'contacts' ? contactConflict : profileConflict && tab !== 'verifications'}}" class="listing">
+    <view class="line">资料版本已变化</view><button wx:if="{{!latestRead}}" class="link" bindtap="readLatest" disabled="{{busy}}">读取最新保存内容</button>
+    <block wx:else><view wx:for="{{differences}}" wx:key="label" class="description">{{item.label}} · {{item.value}}</view>
+      <view class="actions"><button class="link" bindtap="resolveConflict" data-keep="no">载入最新内容</button>
+        <button class="link" bindtap="resolveConflict" data-keep="yes">保留当前输入</button></view></block>
+  </view>
+  <view wx:if="{{notice}}" class="success">{{notice}}</view>
+</view>
+<role-tabbar role="{{role}}" active="{{active}}" locked="{{busy}}" confirm-discard="{{dirty || contactDirty || hiddenEdits}}"/>
+<view wx:if="{{publishPreview}}" class="mask"><scroll-view class="sheet preview-sheet" scroll-y>
+  <view class="row"><text class="subtitle">家长看到的样子</text><button class="link" bindtap="closePreview" disabled="{{busy}}">关闭</button></view>
+  <view class="listing"><include src="../../templates/teacher-summary.wxml"/></view>
+  <view wx:if="{{error}}" class="error">{{error}}</view><button class="primary" bindtap="publish" disabled="{{busy}}">确认公开</button>
+</scroll-view></view>

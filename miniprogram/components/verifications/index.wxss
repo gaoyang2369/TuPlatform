@@ -1,0 +1,3 @@
+.policy-line { font-size: 14px; line-height: 1.8; }
+.policy-line checkbox-group, .policy-line label, .policy-line navigator { display: inline; }
+.policy-line navigator { color: var(--primary); }
